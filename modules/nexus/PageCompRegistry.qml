@@ -267,6 +267,9 @@ QtObject {
                 Component {
                     LastfmPage {}
                 }
+                Component {
+                    NotificationSourcesPage {}
+                }
             }
         },
         Component {

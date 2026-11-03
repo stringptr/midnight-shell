@@ -127,6 +127,9 @@ LazyListView {
                 props: root.props
                 expanded: root.expanded
                 screenState: root.screenState
+                // The group header only has room for one picture, so with several messages each
+                // shows its own (e.g. the sender's avatar in a chat group)
+                showImage: root.notifs.length > 1
             }
 
             Behavior on y {

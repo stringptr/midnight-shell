@@ -16,7 +16,9 @@ Singleton {
     id: root
 
     property list<NotifData> list: []
-    readonly property list<NotifData> notClosed: list.filter(n => !n.closed)
+    // What is left in the notification centre: everything still open that is also meant to be
+    // kept. Notifications a source rule discards or silences live only as long as their popup
+    readonly property list<NotifData> notClosed: list.filter(n => !n.closed && n.keep)
     readonly property list<NotifData> popups: list.filter(n => n.popup)
     property alias dnd: props.dnd
 
@@ -26,10 +28,58 @@ Singleton {
         return Compositor.windows.some(t => t.fullscreen) ?? false;
     }
 
-    function shouldShowPopup(): bool {
+    // Whether replaced notifications from this app are kept as separate messages
+    function keepsHistory(appName: string): bool {
+        if (!appName || !GlobalConfig.notifs.keepChatHistory)
+            return false;
+        const name = appName.toLowerCase();
+        return GlobalConfig.notifs.chatApps.some(app => app && name.includes(app.toLowerCase()));
+    }
+
+    // Called when a chat app replaces `live` with a new message. Keeps the previous message as its
+    // own (non-popup) notification just below it, and moves `live` to the top since it now holds
+    // the newest message.
+    function keepReplaced(live: NotifData, previous: var): void {
+        const kept = notifComp.createObject(root, Object.assign({
+                keep: root.sourceAction(previous.appName) === NotifSourceAction.Allow
+            }, previous));
+        const rest = root.list.filter(n => n !== live);
+        root.list = [live, kept, ...rest];
+    }
+
+    // Matched case-insensitively by substring, the same way keepsHistory() matches chatApps - an
+    // app listed here never pops up, regardless of do not disturb
+    function isSilenced(appName: string): bool {
+        if (!appName)
+            return false;
+        const name = appName.toLowerCase();
+        return GlobalConfig.notifs.silencedApps.some(app => app && name.includes(app.toLowerCase()));
+    }
+
+    // What a notification source rule says to do with this app, from the notification sources page
+    // in settings. The first rule whose source is a case-insensitive substring of the app name
+    // wins, and anything unmatched is allowed.
+    function sourceAction(appName: string): int {
+        if (!appName)
+            return NotifSourceAction.Allow;
+
+        const name = appName.toLowerCase();
+        const rule = GlobalConfig.notifs.sourceRules.values.find(r => r.match && name.includes(r.match.toLowerCase()));
+        return rule ? rule.action : NotifSourceAction.Allow;
+    }
+
+    // Silenced sources never pop up, so ask this rather than shouldShowPopup() wherever a popup is
+    // about to be shown - a chat app replacing its notification asks for one of its own
+    function canPopup(appName: string): bool {
+        return root.sourceAction(appName) !== NotifSourceAction.Silence && root.shouldShowPopup(appName);
+    }
+
+    function shouldShowPopup(appName = ""): bool {
         if (props.dnd || ShellState.anySidebarOpen())
             return false;
         if (GlobalConfig.notifs.fullscreen === NotifsFullscreen.Off && hasFullscreen())
+            return false;
+        if (root.isSilenced(appName))
             return false;
         return true;
     }
@@ -43,8 +93,10 @@ Singleton {
     }
 
     function addCustomNotification(summary: string, body: string, appIcon: string, actions: list<var>, expanded: bool): NotifData {
+        // Internal shell prompts are not subject to user source rules
         const notif = notifComp.createObject(root, {
             popup: root.shouldShowPopup(),
+            keep: true,
             resident: true,
             summary: summary,
             body: body,
@@ -114,13 +166,15 @@ Singleton {
         onNotification: notif => {
             notif.tracked = true;
 
+            const action = root.sourceAction(notif.appName);
             const comp = notifComp.createObject(root, {
-                popup: root.shouldShowPopup(),
+                popup: action !== NotifSourceAction.Silence && root.shouldShowPopup(notif.appName),
+                keep: action === NotifSourceAction.Allow,
                 notification: notif
             });
             root.list = [comp, ...root.list];
 
-            if (!props.dnd && notif.appName !== "caelestia-cli" && !GlobalConfig.audio.sounds.disabledNotifApps.includes(notif.appName))
+            if (!props.dnd && action !== NotifSourceAction.Silence && !root.isSilenced(notif.appName) && notif.appName !== "caelestia-cli" && !GlobalConfig.audio.sounds.disabledNotifApps.includes(notif.appName))
                 Audio.playNotification();
         }
     }

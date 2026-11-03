@@ -122,6 +122,40 @@ PageBase {
             }
         }
 
+        // Chat history
+        SectionHeader {
+            text: Tr.tr("Chat history")
+        }
+
+        ToggleRow {
+            first: true
+            last: true
+            text: Tr.tr("Keep every chat message")
+            subtext: Tr.tr("Keep replaced messages from chat apps as separate notifications")
+            configNode: GlobalConfig.notifs
+            propertyName: "keepChatHistory"
+            checked: GlobalConfig.notifs.keepChatHistory
+            onToggled: {
+                GlobalConfig.notifs.keepChatHistory = checked;
+                GlobalConfig.save();
+            }
+        }
+
+        // Sources
+        SectionHeader {
+            text: Tr.tr("Sources")
+        }
+
+        NavRow {
+            first: true
+            last: true
+            icon: "filter_alt"
+            text: Tr.tr("Notification sources")
+            subtext: Tr.tr("Allow, discard or silence notifications from specific apps")
+            // Keep in sync with the Services stack in PageCompRegistry.qml
+            onClicked: root.nState.openSubPage(8)
+        }
+
         // Toasts
         SectionHeader {
             text: Tr.tr("Toasts")

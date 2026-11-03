@@ -13,6 +13,9 @@ QtObject {
     id: notif
 
     property bool popup
+    // Whether this notification belongs to the history. A source rule that discards or silences an
+    // app leaves it false, so it is only ever as long lived as its popup
+    property bool keep: true
     property bool closed
     property var locks: new Set()
 
@@ -54,6 +57,10 @@ QtObject {
     property bool forceExpand
     property list<var> actions
 
+    // Set while a replacement's changes are arriving, so a message is only kept once even though
+    // its summary, body and image change signals come in separately
+    property bool replacing
+
     readonly property bool hasFullscreen: Compositor.windows.some(t => t.fullscreen) ?? false
 
     readonly property Timer timer: Timer {
@@ -64,6 +71,15 @@ QtObject {
             if (GlobalConfig.notifs.expire || notif.hasFullscreen)
                 notif.popup = false;
         }
+    }
+
+    // Closes a notification that is not meant to be kept once it has no popup left, giving the
+    // popup's exit animation time to run first; one that never popped up (a silenced source) has
+    // no popup at all, so it is dropped shortly after it arrives
+    readonly property Timer dropTimer: Timer {
+        running: !notif.keep && !notif.popup
+        interval: Tokens.anim.durations.expressiveDefaultSpatial + 150
+        onTriggered: notif.close()
     }
 
     readonly property LazyLoader dummyImageLoader: LazyLoader {
@@ -122,10 +138,12 @@ QtObject {
         }
 
         function onSummaryChanged(): void {
+            notif.beginReplace();
             notif.summary = notif.notification.summary;
         }
 
         function onBodyChanged(): void {
+            notif.beginReplace();
             notif.body = notif.notification.body;
         }
 
@@ -138,6 +156,7 @@ QtObject {
         }
 
         function onImageChanged(): void {
+            notif.beginReplace();
             notif.image = notif.normalizeImage(notif.notification.image);
             notif.maybeTriggerDummyImageLoader();
         }
@@ -173,6 +192,39 @@ QtObject {
         }
 
         target: notif.notification
+    }
+
+    // A chat app replacing this notification with a new message. Snapshot the old message before
+    // any field changes, then once every change has arrived keep the snapshot as its own
+    // notification and show this one again as a new message.
+    function beginReplace(): void {
+        if (replacing || closed || !Notifs.keepsHistory(appName))
+            return;
+
+        replacing = true;
+        const previous = {
+            time: time,
+            summary: summary,
+            body: body,
+            appIcon: appIcon,
+            appName: appName,
+            // An unsaved image:// pixmap belongs to the live notification and goes with it
+            image: image.startsWith(Paths.notifimagecache) || !image.startsWith("image://") ? image : "",
+            urgency: urgency,
+            expireTimeout: expireTimeout
+        };
+
+        Qt.callLater(() => {
+            replacing = false;
+            if (previous.summary === summary && previous.body === body)
+                return; // Only the image changed, e.g. an avatar finished loading
+
+            Notifs.keepReplaced(notif, previous);
+            time = new Date();
+            updateTimeStr();
+            popup = Notifs.canPopup(appName);
+            timer.restart();
+        });
     }
 
     function updateTimeStr(): void {

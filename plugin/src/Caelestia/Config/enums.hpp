@@ -24,6 +24,7 @@ ENUM(LyricsBackend, Auto, Local, LRCLIB, NetEase, QQMusic, BetterLyrics, Unison,
 ENUM(GpuType, Auto, Nvidia, Generic, None)
 ENUM(GpuMode, Always, Charging, Never)
 ENUM(NotifsFullscreen, On, Off)
+ENUM(NotifSourceAction, Allow, Discard, Silence)
 ENUM(TemperatureUnit, Auto, Celsius, Fahrenheit, Kelvin)
 ENUM(DataUnit, Binary, Decimal)
 ENUM(AppFilter, Disabled, Whitelist, Blacklist)
