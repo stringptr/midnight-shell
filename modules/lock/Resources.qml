@@ -189,7 +189,7 @@ StyledRect {
                 SessionButton {
                     required property var modelData
 
-                    icon: modelData.icon
+                    icon: (modelData.idleInhibitor ?? false) ? (IdleInhibitor.preventLock ? "lock_clock" : "coffee") : modelData.icon
                     command: modelData.command
                     idleInhibitor: modelData.idleInhibitor ?? false
                 }
@@ -205,7 +205,7 @@ StyledRect {
 
         function exec(): void {
             if (idleInhibitor) {
-                IdleInhibitor.enabled = !IdleInhibitor.enabled;
+                IdleInhibitor.cycle();
                 return;
             }
 
@@ -225,7 +225,7 @@ StyledRect {
         Layout.preferredHeight: width
 
         isToggle: idleInhibitor
-        checked: idleInhibitor && IdleInhibitor.enabled
+        checked: idleInhibitor && IdleInhibitor.active
 
         inactiveColour: activeFocus ? Colours.palette.m3secondaryContainer : Colours.tPalette.m3surfaceContainerHigh
         inactiveOnColour: activeFocus ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface

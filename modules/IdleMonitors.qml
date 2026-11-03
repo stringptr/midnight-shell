@@ -32,13 +32,18 @@ Scope {
         if (!action)
             return;
 
-        if (action === "lock")
-            lock.lock.locked = true;
-        else if (action === "unlock")
+        if (action === "lock") {
+            if (!IdleInhibitor.preventLock)
+                lock.lock.locked = true;
+        } else if (action === "unlock")
             lock.lock.locked = false;
-        else if (typeof action === "string")
+        else if (action === "dpms off") {
+            // The return action ("dpms on") always runs; only turning the display off is gated
+            if (!IdleInhibitor.preventSleep)
+                Compositor.dispatch(action);
+        } else if (typeof action === "string")
             Compositor.dispatch(action);
-        else if (!SessionManager.exec(action))
+        else if (!IdleInhibitor.preventSleep && !SessionManager.exec(action))
             Quickshell.execDetached(action);
     }
 
