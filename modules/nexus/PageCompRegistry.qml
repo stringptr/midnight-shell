@@ -77,6 +77,9 @@ QtObject {
                 Component {
                     WidgetConfigPage {}
                 }
+                Component {
+                    AddWidgetPage {}
+                }
             }
         },
         Component {
@@ -214,6 +217,12 @@ QtObject {
                 }
                 Component {
                     BarSpotify {}
+                }
+
+                // Appended after the taskbar sub-pages so their indices (6-14)
+                // stay stable.
+                Component {
+                    SessionPanel {}
                 }
             }
         },

@@ -29,20 +29,18 @@ PageBase {
         const out = [];
         for (const id in DesktopLayout.widgets) {
             const widget = DesktopLayout.widgets[id];
-            const info = root.catalog.info(widget.type);
+            const info = root.catalog.variantInfo(widget.type, widget.variant ?? "");
             out.push({
                 id,
                 key: DesktopLayout.widgetKey(id),
                 type: widget.type,
+                variant: widget.variant ?? "",
                 label: info.name,
                 icon: info.icon
             });
         }
         return out;
     }
-
-    // Built from the catalog so the menu and the desktop gallery never drift.
-    property var addItems: []
 
     readonly property list<MenuItem> placementItems: [
         MenuItem {
@@ -115,20 +113,9 @@ PageBase {
         }
     ]
 
-    function addWidget(type: string): void {
-        root.controller?.addWidget(type, null);
-    }
-
-    // Build the Add widget menu from the catalog, once.
-    function rebuildAddItems(): void {
-        const items = [];
-        for (const t of root.catalog.types)
-            items.push(addItemComp.createObject(root, {
-                text: t.name,
-                icon: t.icon,
-                value: t.type
-            }));
-        root.addItems = items;
+    // Open the Add-widget gallery subpage.
+    function openAddWidget(): void {
+        root.nState.openSubPage(2);
     }
 
     // Open the per-widget config page for a placed widget.
@@ -143,11 +130,9 @@ PageBase {
 
     // Back to the catalog's default size; the grid then refits it.
     function resetWidget(widget: var): void {
-        const info = root.catalog.info(widget.type);
+        const info = root.catalog.variantInfo(widget.type, widget.variant ?? "");
         root.controller?.resizeItem(widget.key, info.size.w, info.size.h);
     }
-
-    Component.onCompleted: root.rebuildAddItems()
 
     title: Tr.tr("Desktop")
 
@@ -399,15 +384,27 @@ PageBase {
             }
         }
 
-        SelectRow {
+        RowButton {
             Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
             Layout.fillWidth: true
-            label: Tr.tr("Add widget")
-            subtext: Tr.tr("Placed in the first free spot; drag it on the desktop to move it")
-            menuItems: root.addItems
-            fallbackText: Tr.tr("Add")
-            fallbackIcon: "add"
-            onSelected: item => root.addWidget(item.value)
+            icon: "add"
+            text: Tr.tr("Add widget...")
+            subtext: Tr.tr("Browse every widget with a live preview of how it looks")
+            onClicked: root.openAddWidget()
+        }
+
+        TextFieldRow {
+            Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
+            Layout.fillWidth: true
+            label: Tr.tr("GitHub username")
+            subtext: Tr.tr("Used by the GitHub contributions widget")
+            value: GlobalConfig.background.desktopWidgets.githubUser
+            placeholderText: "octocat"
+            maximumLength: 39
+            onEditingFinished: value => {
+                GlobalConfig.background.desktopWidgets.githubUser = value.trim();
+                GlobalConfig.save();
+            }
         }
 
         ToggleRow {
@@ -423,13 +420,6 @@ PageBase {
                 root.targetConfig.background.desktopShapes.autoHide = checked;
                 root.targetConfig.save();
             }
-        }
-
-        // MenuItem.text is required, so it has to be set at creation.
-        Component {
-            id: addItemComp
-
-            MenuItem {}
         }
     }
 }

@@ -33,6 +33,33 @@ QStringList gpuBusyFiles() {
     return files;
 }
 
+// hwmon power files for the GPU, most preferred first. Values are microwatts.
+QStringList gpuPowerFiles() {
+    static const QRegularExpression k_cardRe(u"^card\\d+$"_s);
+    static const QStringList k_powerNames = { u"power1_average"_s, u"power1_input"_s };
+
+    QStringList files;
+    QDirIterator cards(u"/sys/class/drm"_s, QDir::Dirs | QDir::NoDotAndDotDot);
+    while (cards.hasNext()) {
+        const QString path = cards.next();
+        if (!k_cardRe.match(cards.fileName()).hasMatch()) {
+            continue;
+        }
+        const QString root = path + u"/device/hwmon"_s;
+        QDirIterator hwmons(root, QStringList { u"hwmon*"_s }, QDir::Dirs | QDir::NoDotAndDotDot);
+        while (hwmons.hasNext()) {
+            const QString dir = hwmons.next();
+            for (const QString& name : k_powerNames) {
+                const QString file = dir + u"/"_s + name;
+                if (QFile::exists(file)) {
+                    files << file;
+                }
+            }
+        }
+    }
+    return files;
+}
+
 QString cleanName(QString s) {
     static const QRegularExpression k_noise(u"\\(R\\)|\\(TM\\)|Graphics"_s, QRegularExpression::CaseInsensitiveOption);
     static const QRegularExpression k_spaces(u"\\s+"_s);
@@ -142,6 +169,7 @@ constexpr int k_firstGenericSource = 1;
 Gpu::Gpu(QObject* parent)
     : TickingService(parent) {
     m_busyFiles = gpuBusyFiles();
+    m_powerFiles = gpuPowerFiles();
 
     const auto* svc = caelestia::config::ConfigSingleton::instance()->services();
     m_userType = svc->gpuType();
@@ -177,6 +205,10 @@ qreal Gpu::temperature() const {
     return m_temperature;
 }
 
+qreal Gpu::power() const {
+    return m_power;
+}
+
 void Gpu::setType(GpuType value) {
     if (value == m_type) {
         return;
@@ -208,6 +240,7 @@ void Gpu::tick() {
     if (m_type == GpuType::Generic) {
         readGenericUsage();
         readGpuTemperature();
+        readGenericPower();
     } else if (m_type == GpuType::Nvidia) {
         if (isNvidiaPollingAllowed()) {
             startNvidiaUsage();
@@ -393,7 +426,7 @@ void Gpu::startNvidiaUsage() {
     m_nvidiaQuerying = true;
     const int generation = m_generation;
     runProcess(u"nvidia-smi"_s,
-        { u"--query-gpu=utilization.gpu,temperature.gpu"_s, u"--format=csv,noheader,nounits"_s },
+        { u"--query-gpu=utilization.gpu,temperature.gpu,power.draw"_s, u"--format=csv,noheader,nounits"_s },
         [this, generation](const QByteArray& out) {
             m_nvidiaQuerying = false;
 
@@ -418,6 +451,16 @@ void Gpu::startNvidiaUsage() {
                 m_temperature = temp;
                 emit temperatureChanged();
             }
+            // power.draw is reported in watts; "[N/A]" on cards that do not
+            // expose it, in which case toDouble fails and the reading is left.
+            if (parts.size() >= 3) {
+                bool ok3 = false;
+                const qreal watts = parts.at(2).trimmed().toDouble(&ok3);
+                if (ok3 && std::abs(watts - m_power) > 0.05) {
+                    m_power = watts;
+                    emit powerChanged();
+                }
+            }
         });
 }
 
@@ -430,6 +473,28 @@ void Gpu::readGpuTemperature() {
     }
 }
 
+void Gpu::readGenericPower() {
+    qreal watts = 0.0;
+    for (const QString& path : m_powerFiles) {
+        QFile f(path);
+        if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) {
+            continue;
+        }
+        bool ok = false;
+        // hwmon reports microwatts
+        const qreal microWatts = f.readAll().trimmed().toDouble(&ok);
+        f.close();
+        if (ok && microWatts > 0.0) {
+            watts = microWatts / 1000000.0;
+            break;
+        }
+    }
+    if (std::abs(watts - m_power) > 0.05) {
+        m_power = watts;
+        emit powerChanged();
+    }
+}
+
 void Gpu::resetUsage() {
     if (std::abs(m_percentage) > 0.0001) {
         m_percentage = 0.0;
@@ -438,6 +503,10 @@ void Gpu::resetUsage() {
     if (std::abs(m_temperature) > 0.05) {
         m_temperature = 0.0;
         emit temperatureChanged();
+    }
+    if (std::abs(m_power) > 0.05) {
+        m_power = 0.0;
+        emit powerChanged();
     }
 }
 

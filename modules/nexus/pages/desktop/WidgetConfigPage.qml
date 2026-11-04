@@ -126,9 +126,8 @@ PageBase {
             value: "hour"
         }
     ]
-    // Preview box: the widget's default cell size, shrunk to fit the column.
-    readonly property real cell: 56
-    readonly property real previewScale: Math.min(1, (root.cappedWidth - Tokens.padding.extraLarge * 2) / Math.max(1, (root.info.size?.w ?? 2) * root.cell))
+    // Preview box: scaled down to the content column by the shared preview.
+    readonly property real previewMaxWidth: Math.max(120, root.cappedWidth - Tokens.padding.extraLarge * 2)
 
     // SelectRow wants a list<MenuItem>; the style menu is rebuilt from the
     // catalog so a type can gain variants without touching this page.
@@ -255,56 +254,21 @@ PageBase {
             MenuItem {}
         }
 
-        // Stands in for the widget frame the desktop passes in, so the preview
-        // renders exactly like the placed widget. Widgets read width, height, x,
-        // y, span, variant and config off their frame, so the stub exposes all
-        // of them.
-        QtObject {
-            id: previewFrame
-
-            readonly property real width: preview.width
-            readonly property real height: preview.height
-            readonly property real x: 0
-            readonly property real y: 0
-            readonly property var span: ({ w: root.info.size?.w ?? 2, h: root.info.size?.h ?? 2 })
-            readonly property string variant: root.widget?.variant ?? ""
-            readonly property var config: root.widget?.config ?? ({})
-            // The preview gets the real desktop controller for size/icon data,
-            // but it is not the placed widget and must stay live while Nexus
-            // covers the desktop.
-            readonly property bool isPreview: true
-
-            function setConfig(patch: var): void {
-                if (root.widget)
-                    DesktopLayout.setWidgetConfig(root.widgetId, patch);
-            }
-        }
-
-        // A live preview of the chosen look.
-        StyledRect {
+        // A live preview of the chosen look, drawn by the same component the
+        // Add-widget pickers use.
+        WidgetPreview {
             Layout.alignment: Qt.AlignHCenter
             Layout.topMargin: Tokens.spacing.small
             Layout.bottomMargin: Tokens.spacing.small
-            implicitWidth: Math.max(140, (root.info.size?.w ?? 2) * root.cell * root.previewScale)
-            implicitHeight: Math.max(90, (root.info.size?.h ?? 2) * root.cell * root.previewScale + Tokens.padding.large)
-            radius: Tokens.rounding.large
-            color: Qt.alpha(Colours.palette.m3surfaceContainerHighest, 0.35)
-
-            Loader {
-                id: preview
-
-                anchors.centerIn: parent
-                width: Math.max(60, (root.info.size?.w ?? 2) * root.cell * root.previewScale)
-                height: Math.max(40, (root.info.size?.h ?? 2) * root.cell * root.previewScale)
-                asynchronous: true
-                source: root.widget ? root.catalog.sourceUrl(root.widget.type, root.widget.variant ?? "") : ""
-
-                onLoaded: {
-                    if (item) {
-                        item.frame = previewFrame;
-                        item.controller = root.controller;
-                    }
-                }
+            type: root.widget?.type ?? ""
+            variant: root.widget?.variant ?? ""
+            controller: root.controller
+            config: root.widget?.config ?? ({})
+            maxWidth: root.previewMaxWidth
+            maxHeight: 240
+            configSetter: patch => {
+                if (root.widget)
+                    DesktopLayout.setWidgetConfig(root.widgetId, patch);
             }
 
             StyledText {

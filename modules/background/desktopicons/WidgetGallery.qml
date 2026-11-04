@@ -1,13 +1,18 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 import Caelestia.Config
 import qs.components
+import qs.components.controls
 import qs.components.effects
 import qs.services
+import qs.modules.background.desktopicons
 
 // "Add Widget" panel: pick a widget and it lands where the menu was opened.
+// Each card draws the widget live at its default size, so the look is visible
+// before it is placed. The grid scrolls once there are more widgets than fit.
 Item {
     id: root
 
@@ -16,10 +21,20 @@ Item {
     property point at
     property var cell: null
 
+    readonly property real panelMaxHeight: Math.max(240, root.height - Tokens.padding.large * 2)
+    // Fixed chrome: title, hint, the spacing between them and the panel's own
+    // margins. What is left is the most the scrolling grid may take.
+    readonly property real chromeHeight: title.implicitHeight + hint.implicitHeight + content.spacing * 2 + Tokens.padding.large * 2
+
     function openAt(x: real, y: real, target: var): void {
         at = Qt.point(x, y);
         cell = target;
         open = true;
+    }
+
+    function add(type: string, variant: string): void {
+        open = false;
+        root.controller.addWidget(type, cell, variant ?? "");
     }
 
     anchors.fill: parent
@@ -37,8 +52,8 @@ Item {
 
         x: Math.max(Tokens.padding.large, Math.min(root.width - width - Tokens.padding.large, root.at.x))
         y: Math.max(Tokens.padding.large, Math.min(root.height - height - Tokens.padding.large, root.at.y))
-        width: content.implicitWidth + Tokens.padding.large * 2
-        height: content.implicitHeight + Tokens.padding.large * 2
+        width: Math.min(root.width - Tokens.padding.large * 2, grid.implicitWidth + Tokens.padding.large * 2)
+        height: Math.min(root.panelMaxHeight, content.implicitHeight + Tokens.padding.large * 2)
         radius: Tokens.rounding.large
         level: 2
         opacity: root.open ? 1 : 0
@@ -75,63 +90,98 @@ Item {
                 spacing: Tokens.spacing.medium
 
                 StyledText {
+                    id: title
+
                     text: qsTr("Add Widget")
                     font: Tokens.font.title.medium
                 }
 
-                GridLayout {
-                    columns: 3
-                    rowSpacing: Tokens.spacing.small
-                    columnSpacing: Tokens.spacing.small
+                Flickable {
+                    id: scroller
 
-                    Repeater {
-                        model: root.controller?.widgetCatalog?.types ?? []
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Math.max(120, Math.min(grid.implicitHeight, root.panelMaxHeight - root.chromeHeight))
+                    clip: true
+                    contentWidth: width
+                    contentHeight: grid.implicitHeight
+                    boundsBehavior: Flickable.StopAtBounds
 
-                        StyledRect {
-                            id: card
+                    ScrollBar.vertical: StyledScrollBar {
+                        flickable: scroller
+                    }
 
-                            required property var modelData
+                    GridLayout {
+                        id: grid
 
-                            implicitWidth: 150
-                            implicitHeight: cardColumn.implicitHeight + Tokens.padding.large * 2
-                            radius: Tokens.rounding.medium
-                            color: cardArea.containsMouse ? Colours.palette.m3secondaryContainer : Colours.palette.m3surfaceContainer
+                        width: scroller.width
+                        columns: 2
+                        rowSpacing: Tokens.spacing.small
+                        columnSpacing: Tokens.spacing.small
 
-                            ColumnLayout {
-                                id: cardColumn
+                        Repeater {
+                            model: root.controller?.widgetCatalog?.types ?? []
 
-                                anchors.centerIn: parent
-                                spacing: Tokens.spacing.small
+                            StyledRect {
+                                id: card
 
-                                MaterialIcon {
-                                    Layout.alignment: Qt.AlignHCenter
-                                    text: card.modelData.icon
-                                    color: Colours.palette.m3primary
-                                    fontStyle: Tokens.font.icon.builders.extraLarge.build()
-                                }
+                                required property var modelData
 
-                                StyledText {
-                                    Layout.alignment: Qt.AlignHCenter
-                                    text: card.modelData.name
-                                }
+                                property string chosen: ""
 
-                                StyledText {
-                                    Layout.alignment: Qt.AlignHCenter
-                                    text: `${card.modelData.size.w} × ${card.modelData.size.h}`
-                                    color: Colours.palette.m3outline
-                                    font: Tokens.font.label.small
-                                }
-                            }
+                                implicitWidth: 200
+                                implicitHeight: cardColumn.implicitHeight + Tokens.padding.large * 2
+                                radius: Tokens.rounding.medium
+                                color: Colours.palette.m3surfaceContainer
 
-                            MouseArea {
-                                id: cardArea
+                                ColumnLayout {
+                                    id: cardColumn
 
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    root.open = false;
-                                    root.controller.addWidget(card.modelData.type, root.cell);
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.top: parent.top
+                                    anchors.margins: Tokens.padding.large
+                                    spacing: Tokens.spacing.small
+
+                                    WidgetPreview {
+                                        Layout.alignment: Qt.AlignHCenter
+                                        type: card.modelData.type
+                                        variant: card.chosen
+                                        controller: root.controller
+                                        active: root.open || panel.opacity > 0
+                                        maxWidth: card.implicitWidth - Tokens.padding.large * 2
+                                        maxHeight: 84
+                                    }
+
+                                    StyledText {
+                                        Layout.alignment: Qt.AlignHCenter
+                                        Layout.fillWidth: true
+                                        horizontalAlignment: Text.AlignHCenter
+                                        text: card.modelData.name
+                                        elide: Text.ElideRight
+                                    }
+
+                                    Item {
+                                        Layout.fillWidth: true
+                                        Layout.preferredHeight: chips.implicitHeight
+                                        visible: chips.visible
+
+                                        VariantChips {
+                                            id: chips
+
+                                            width: parent.width
+                                            type: card.modelData.type
+                                            value: card.chosen
+                                            onChosen: variantId => card.chosen = variantId
+                                        }
+                                    }
+
+                                    IconTextButton {
+                                        Layout.alignment: Qt.AlignHCenter
+                                        icon: "add"
+                                        text: qsTr("Add")
+                                        type: IconTextButton.Filled
+                                        onClicked: root.add(card.modelData.type, card.chosen)
+                                    }
                                 }
                             }
                         }
@@ -139,6 +189,8 @@ Item {
                 }
 
                 StyledText {
+                    id: hint
+
                     text: qsTr("Drag a widget's corner to resize it; right-click for more")
                     color: Colours.palette.m3outline
                 }

@@ -198,6 +198,98 @@ QtObject {
             max: { w: 8, h: 6 },
             source: "widgets/FolderWidget.qml",
             config: { path: Paths.home + "/Downloads" }
+        },
+        {
+            type: "weather",
+            name: qsTr("Weather"),
+            icon: "partly_cloudy_day",
+            size: { w: 3, h: 3 },
+            min: { w: 2, h: 2 },
+            max: { w: 6, h: 6 },
+            source: "widgets/WeatherWidget.qml"
+        },
+        {
+            type: "focus",
+            name: qsTr("Focus Timer"),
+            icon: "timer",
+            size: { w: 3, h: 2 },
+            min: { w: 2, h: 2 },
+            max: { w: 5, h: 4 },
+            source: "widgets/FocusWidget.qml"
+        },
+        {
+            type: "resources",
+            name: qsTr("Resources"),
+            icon: "monitoring",
+            size: { w: 3, h: 2 },
+            min: { w: 2, h: 2 },
+            max: { w: 6, h: 4 },
+            source: "widgets/ResourcesWidget.qml",
+            // One implementation, three shapes and a compact cut of each. The
+            // variant id is read off the widget frame by the card itself.
+            variants: [
+                { id: "rings-basic", name: qsTr("Rings (basic)"), icon: "donut_large", size: { w: 2, h: 2 }, min: { w: 2, h: 2 }, max: { w: 4, h: 3 }, source: "widgets/ResourcesWidget.qml" },
+                { id: "bars-all", name: qsTr("Bars"), icon: "bar_chart", size: { w: 3, h: 2 }, min: { w: 2, h: 2 }, max: { w: 5, h: 3 }, source: "widgets/ResourcesWidget.qml" },
+                { id: "bars-basic", name: qsTr("Bars (basic)"), icon: "bar_chart", size: { w: 2, h: 2 }, min: { w: 2, h: 2 }, max: { w: 4, h: 3 }, source: "widgets/ResourcesWidget.qml" },
+                { id: "line-all", name: qsTr("Line"), icon: "show_chart", size: { w: 4, h: 2 }, min: { w: 3, h: 2 }, max: { w: 6, h: 4 }, source: "widgets/ResourcesWidget.qml" },
+                { id: "line-basic", name: qsTr("Line (basic)"), icon: "show_chart", size: { w: 3, h: 2 }, min: { w: 2, h: 2 }, max: { w: 5, h: 3 }, source: "widgets/ResourcesWidget.qml" }
+            ]
+        },
+        {
+            type: "battery",
+            name: qsTr("Battery & Power"),
+            icon: "battery_full",
+            size: { w: 3, h: 2 },
+            min: { w: 2, h: 1 },
+            max: { w: 5, h: 3 },
+            source: "widgets/BatteryWidget.qml"
+        },
+        {
+            type: "fetch",
+            name: qsTr("Fastfetch"),
+            icon: "terminal",
+            size: { w: 4, h: 3 },
+            min: { w: 2, h: 2 },
+            max: { w: 6, h: 5 },
+            source: "widgets/FetchWidget.qml",
+            variants: [
+                { id: "compact", name: qsTr("Compact"), icon: "terminal", size: { w: 3, h: 2 }, min: { w: 2, h: 2 }, max: { w: 5, h: 3 }, source: "widgets/FetchWidget.qml" }
+            ]
+        },
+        {
+            type: "visualiser",
+            name: qsTr("Audio Bars"),
+            icon: "graphic_eq",
+            size: { w: 3, h: 2 },
+            min: { w: 2, h: 1 },
+            max: { w: 6, h: 4 },
+            source: "widgets/VisualiserWidget.qml"
+        },
+        {
+            type: "github",
+            name: qsTr("GitHub Contributions"),
+            icon: "calendar_view_week",
+            size: { w: 4, h: 2 },
+            min: { w: 3, h: 2 },
+            max: { w: 6, h: 4 },
+            source: "widgets/GithubWidget.qml",
+            variants: [
+                { id: "month", name: qsTr("Month squares"), icon: "calendar_view_month", size: { w: 4, h: 3 }, min: { w: 3, h: 2 }, max: { w: 6, h: 4 }, source: "widgets/GithubWidget.qml" },
+                { id: "week-line", name: qsTr("Week line"), icon: "show_chart", size: { w: 4, h: 2 }, min: { w: 3, h: 2 }, max: { w: 6, h: 3 }, source: "widgets/GithubWidget.qml" },
+                { id: "month-line", name: qsTr("Month line"), icon: "show_chart", size: { w: 4, h: 2 }, min: { w: 3, h: 2 }, max: { w: 6, h: 4 }, source: "widgets/GithubWidget.qml" }
+            ]
+        },
+        {
+            type: "todo",
+            name: qsTr("To-do"),
+            icon: "checklist",
+            size: { w: 3, h: 3 },
+            min: { w: 2, h: 2 },
+            max: { w: 6, h: 5 },
+            source: "widgets/TodoWidget.qml",
+            variants: [
+                { id: "today", name: qsTr("Today"), icon: "today", size: { w: 3, h: 2 }, min: { w: 2, h: 2 }, max: { w: 5, h: 4 }, source: "widgets/TodoWidget.qml" }
+            ]
         }
     ]
 

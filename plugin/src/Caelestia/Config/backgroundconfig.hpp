@@ -100,6 +100,14 @@ class DesktopShapes : public settings::ObjectNode {
     CONFIG_PROPERTY(bool, autoHide, true)
 };
 
+class DesktopWidgets : public settings::ObjectNode {
+    CONFIG_NODE(DesktopWidgets, settings::ObjectNode)
+
+    // GitHub account the contributions widget reads. It is a public mirror, so
+    // no token is needed; empty means the widget prompts for a name.
+    CONFIG_PROPERTY(QString, githubUser, u""_s)
+};
+
 class BackgroundConfig : public settings::ObjectNode {
     CONFIG_NODE(BackgroundConfig, settings::ObjectNode)
 
@@ -121,6 +129,7 @@ class BackgroundConfig : public settings::ObjectNode {
     CONFIG_SUBOBJECT(DesktopClock, desktopClock)
     CONFIG_SUBOBJECT(DesktopLyrics, desktopLyrics)
     CONFIG_SUBOBJECT(DesktopShapes, desktopShapes)
+    CONFIG_SUBOBJECT(DesktopWidgets, desktopWidgets)
     CONFIG_SUBOBJECT(BackgroundVisualiser, visualiser)
 };
 

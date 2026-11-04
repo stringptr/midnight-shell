@@ -850,8 +850,8 @@ Item {
         Qt.callLater(syncEntries);
     }
 
-    function addWidget(type: string, cell: var): void {
-        const info = widgetCatalog.info(type);
+    function addWidget(type: string, cell: var, variant: string): void {
+        const info = widgetCatalog.variantInfo(type, variant ?? "");
         if (!info.type)
             return;
         const id = DesktopLayout.newGroupId();
@@ -864,7 +864,7 @@ Item {
         const widgets = Object.assign({}, DesktopLayout.widgets);
         widgets[id] = {
             type,
-            variant: "",
+            variant: variant ?? "",
             x,
             y,
             w,

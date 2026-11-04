@@ -27,6 +27,8 @@ Item {
     // For a widget this is the type with its chosen variant merged in, so
     // `source`, `min`, `max` and `frameless` all follow the variant.
     readonly property var info: isGroup ? controller.widgetCatalog.info("group") : controller.widgetCatalog.variantInfo(widget?.type ?? "", widget?.variant ?? "")
+    // The chosen variant id, for widgets that render every look themselves.
+    readonly property string variant: isGroup ? "" : (widget?.variant ?? "")
     readonly property var span: controller.displaySpans[key] ?? info.size
     readonly property bool frameless: !isGroup && (info.frameless === true || config.frameless === true)
     readonly property var pos: controller.displayPositions[key] ?? DesktopLayout.positions[key] ?? null
