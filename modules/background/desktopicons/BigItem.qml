@@ -31,6 +31,10 @@ Item {
     readonly property string variant: isGroup ? "" : (widget?.variant ?? "")
     readonly property var span: controller.displaySpans[key] ?? info.size
     readonly property bool frameless: !isGroup && (info.frameless === true || config.frameless === true)
+    // Card background options. `blur` defaults to the global setting; a widget
+    // can override it in its own config. `plateOpacity` is global.
+    readonly property bool blurEnabled: root.config.blur ?? GlobalConfig.background.desktopWidgets.blur
+    readonly property real plateOpacity: GlobalConfig.background.desktopWidgets.opacity
     readonly property var pos: controller.displayPositions[key] ?? DesktopLayout.positions[key] ?? null
 
     // Natural geometry in pixels, before the live drag/resize offsets.
@@ -149,7 +153,7 @@ Item {
     // Frosted glass: the wallpaper behind the card, blurred and clipped to it.
     Loader {
         anchors.fill: card
-        active: !root.frameless && !!root.controller.wallpaper && !GameMode.enabled
+        active: !root.frameless && !!root.controller.wallpaper && !GameMode.enabled && root.blurEnabled
         asynchronous: true
 
         sourceComponent: MultiEffect {
@@ -184,7 +188,7 @@ Item {
         anchors.topMargin: root.frameless ? 0 : root.topGap
         anchors.bottomMargin: root.frameless ? 0 : root.labelHeight
         radius: root.frameless ? Tokens.rounding.medium : Tokens.rounding.extraLarge
-        color: root.frameless ? "transparent" : (GlobalConfig.appearance.pitchBlack ? Qt.alpha("#000000", 0.7) : Qt.alpha(Colours.palette.m3surfaceContainer, 0.4))
+        color: root.frameless ? "transparent" : (GlobalConfig.appearance.pitchBlack ? Qt.alpha("#000000", Math.min(1, root.plateOpacity + 0.3)) : Qt.alpha(Colours.palette.m3surfaceContainer, root.plateOpacity))
         border.width: root.selected || root.mergeTarget || root.focusVisible ? 2 : (root.frameless ? 0 : 1)
         border.color: root.selected || root.mergeTarget || root.focusVisible ? Colours.palette.m3primary : Qt.alpha(Colours.palette.m3onSurface, 0.12)
 

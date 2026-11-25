@@ -287,6 +287,8 @@ PageBase {
         SelectRow {
             Layout.fillWidth: true
             visible: root.hasVariants
+            first: true
+            last: root.info.frameless === true
             label: Tr.tr("Style")
             subtext: Tr.tr("How this widget draws itself")
             menuItems: root.variantItems
@@ -294,6 +296,24 @@ PageBase {
             onSelected: item => {
                 if (root.widget)
                     DesktopLayout.setWidgetVariant(root.widgetId, item.value);
+            }
+        }
+
+        // Only widgets that draw a card background have anything to blur;
+        // frameless ones paint themselves.
+        ToggleRow {
+            Layout.fillWidth: true
+            visible: root.info.frameless !== true
+            first: !root.hasVariants
+            last: true
+            text: Tr.tr("Blur background")
+            subtext: Tr.tr("Blur the wallpaper behind this widget")
+            checked: root.widget?.config?.blur ?? GlobalConfig.background.desktopWidgets.blur
+            onToggled: {
+                if (root.widget)
+                    DesktopLayout.setWidgetConfig(root.widgetId, {
+                        blur: checked
+                    });
             }
         }
 

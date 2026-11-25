@@ -106,6 +106,12 @@ class DesktopWidgets : public settings::ObjectNode {
     // GitHub account the contributions widget reads. It is a public mirror, so
     // no token is needed; empty means the widget prompts for a name.
     CONFIG_PROPERTY(QString, githubUser, u""_s)
+
+    // Widget card backgrounds. `blur` is the default every card uses; a widget
+    // can override it in its own config (`config.blur`). `opacity` is how
+    // opaque the card plate is (0-1).
+    CONFIG_PROPERTY(bool, blur, true)
+    CONFIG_PROPERTY(qreal, opacity, 0.4)
 };
 
 class BackgroundConfig : public settings::ObjectNode {

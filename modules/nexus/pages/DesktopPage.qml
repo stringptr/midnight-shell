@@ -308,6 +308,26 @@ PageBase {
         }
 
         SectionHeader {
+            text: Tr.tr("Widget cards")
+        }
+
+        StepperRow {
+            first: true
+            last: true
+            Layout.fillWidth: true
+            label: Tr.tr("Card opacity")
+            subtext: Tr.tr("How opaque every widget's background is (%)")
+            value: Math.round(GlobalConfig.background.desktopWidgets.opacity * 100)
+            from: 10
+            to: 100
+            stepSize: 5
+            onMoved: value => {
+                GlobalConfig.background.desktopWidgets.opacity = Math.round(value) / 100;
+                GlobalConfig.save();
+            }
+        }
+
+        SectionHeader {
             text: Tr.tr("Widgets")
         }
 
