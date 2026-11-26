@@ -14,7 +14,7 @@ import qs.utils
 Singleton {
     id: root
 
-    property alias enabled: props.enabled
+    property alias enabled: gmAdapter.enabled
 
     property bool _autoEnabled: false
 
@@ -26,24 +26,34 @@ Singleton {
         // TODO: Niri has no runtime config mutation
     }
 
-    PersistentProperties {
-        id: props
-        property bool enabled: false
-        reloadableId: "gameMode"
+    // PersistentProperties only survives a reload, so the toggle lives in a real file.
+    FileView {
+        id: gmStore
+
+        path: `${Paths.state}/game-mode.json`
+        printErrors: false
+
+        onAdapterUpdated: writeAdapter()
+
+        JsonAdapter {
+            id: gmAdapter
+
+            property bool enabled: false
+        }
     }
 
     IpcHandler {
         function isEnabled(): bool {
-            return props.enabled;
+            return root.enabled;
         }
         function toggle(): void {
-            props.enabled = !props.enabled;
+            root.enabled = !root.enabled;
         }
         function enable(): void {
-            props.enabled = true;
+            root.enabled = true;
         }
         function disable(): void {
-            props.enabled = false;
+            root.enabled = false;
         }
         target: "gameMode"
     }

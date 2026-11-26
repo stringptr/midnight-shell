@@ -2,10 +2,12 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Caelestia
 import Caelestia.Config
 import Caelestia.I18n
 import qs.services
+import qs.utils
 
 Singleton {
     id: root
@@ -25,15 +27,15 @@ Singleton {
     property bool alarmRinging: false
     property int _alarmPlays: 0
 
-    readonly property bool alarmEnabled: alarmProps.enabled
-    readonly property int alarmHour: alarmProps.hour
-    readonly property int alarmMinute: alarmProps.minute
-    readonly property string alarmText: pad(alarmProps.hour) + ":" + pad(alarmProps.minute)
+    readonly property bool alarmEnabled: alarmAdapter.enabled
+    readonly property int alarmHour: alarmAdapter.hour
+    readonly property int alarmMinute: alarmAdapter.minute
+    readonly property string alarmText: pad(alarmAdapter.hour) + ":" + pad(alarmAdapter.minute)
     // Reflects snoozes, which move nextMs without changing the saved hour/minute.
     readonly property string alarmNextText: {
-        if (alarmProps.nextMs <= 0)
+        if (alarmAdapter.nextMs <= 0)
             return alarmText;
-        const next = new Date(alarmProps.nextMs);
+        const next = new Date(alarmAdapter.nextMs);
         return pad(next.getHours()) + ":" + pad(next.getMinutes());
     }
     readonly property int alarmSoundInterval: Math.max(1, GlobalConfig.bar.clock.alarm.soundInterval)
@@ -160,37 +162,37 @@ Singleton {
     }
 
     function setAlarm(hour: int, minute: int): void {
-        alarmProps.hour = Math.max(0, Math.min(23, Math.floor(hour)));
-        alarmProps.minute = Math.max(0, Math.min(59, Math.floor(minute)));
-        if (alarmProps.enabled)
-            alarmProps.nextMs = nextAlarmOccurrence(alarmProps.hour, alarmProps.minute, Date.now());
+        alarmAdapter.hour = Math.max(0, Math.min(23, Math.floor(hour)));
+        alarmAdapter.minute = Math.max(0, Math.min(59, Math.floor(minute)));
+        if (alarmAdapter.enabled)
+            alarmAdapter.nextMs = nextAlarmOccurrence(alarmAdapter.hour, alarmAdapter.minute, Date.now());
     }
 
     // Wraps around midnight so the buttons never need a disabled state.
     function shiftAlarm(deltaMinutes: int): void {
-        const total = (alarmProps.hour * 60 + alarmProps.minute + deltaMinutes + 1440) % 1440;
+        const total = (alarmAdapter.hour * 60 + alarmAdapter.minute + deltaMinutes + 1440) % 1440;
         setAlarm(Math.floor(total / 60), total % 60);
     }
 
     function enableAlarm(): void {
         stopAlarm();
-        alarmProps.nextMs = nextAlarmOccurrence(alarmProps.hour, alarmProps.minute, Date.now());
-        alarmProps.enabled = true;
+        alarmAdapter.nextMs = nextAlarmOccurrence(alarmAdapter.hour, alarmAdapter.minute, Date.now());
+        alarmAdapter.enabled = true;
     }
 
     function disableAlarm(): void {
-        alarmProps.enabled = false;
+        alarmAdapter.enabled = false;
         stopAlarm();
     }
 
     function snoozeAlarm(minutes: int): void {
         stopAlarm();
-        alarmProps.nextMs = Date.now() + Math.max(1, minutes) * 60000;
-        alarmProps.enabled = true;
+        alarmAdapter.nextMs = Date.now() + Math.max(1, minutes) * 60000;
+        alarmAdapter.enabled = true;
     }
 
     function dismissAlarm(): void {
-        alarmProps.enabled = false;
+        alarmAdapter.enabled = false;
         stopAlarm();
     }
 
@@ -204,7 +206,7 @@ Singleton {
     }
 
     function fireAlarm(): void {
-        alarmProps.enabled = false;
+        alarmAdapter.enabled = false;
         alarmRinging = true;
         _alarmPlays = 0;
 
@@ -218,14 +220,14 @@ Singleton {
     }
 
     function checkAlarm(): void {
-        if (!alarmProps.enabled || alarmRinging)
+        if (!alarmAdapter.enabled || alarmRinging)
             return;
 
         const now = Date.now();
-        if (now < alarmProps.nextMs)
+        if (now < alarmAdapter.nextMs)
             return;
 
-        const lateBy = now - alarmProps.nextMs;
+        const lateBy = now - alarmAdapter.nextMs;
         if (lateBy <= alarmGraceMs) {
             fireAlarm();
             return;
@@ -238,10 +240,10 @@ Singleton {
             fireAlarm();
             break;
         case AlarmMissed.Skip:
-            alarmProps.enabled = false;
+            alarmAdapter.enabled = false;
             break;
         default:
-            alarmProps.nextMs = nextAlarmOccurrence(alarmProps.hour, alarmProps.minute, now);
+            alarmAdapter.nextMs = nextAlarmOccurrence(alarmAdapter.hour, alarmAdapter.minute, now);
             break;
         }
     }
@@ -269,7 +271,7 @@ Singleton {
     Timer {
         interval: 1000
         repeat: true
-        running: alarmProps.enabled && !root.alarmRinging
+        running: alarmAdapter.enabled && !root.alarmRinging
         onTriggered: root.checkAlarm()
     }
 
@@ -286,14 +288,23 @@ Singleton {
         }
     }
 
-    PersistentProperties {
-        id: alarmProps
+    // PersistentProperties only survives a reload, so the alarm lives in a real file: an alarm
+    // must still fire after a shell restart.
+    FileView {
+        id: alarmStore
 
-        property bool enabled: false
-        property int hour: 7
-        property int minute: 0
-        property real nextMs: 0
+        path: `${Paths.state}/clock-alarm.json`
+        printErrors: false
 
-        reloadableId: "clockAlarm"
+        onAdapterUpdated: writeAdapter()
+
+        JsonAdapter {
+            id: alarmAdapter
+
+            property bool enabled: false
+            property int hour: 7
+            property int minute: 0
+            property real nextMs: 0
+        }
     }
 }

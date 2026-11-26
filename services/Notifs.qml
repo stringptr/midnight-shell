@@ -20,7 +20,9 @@ Singleton {
     // kept. Notifications a source rule discards or silences live only as long as their popup
     readonly property list<NotifData> notClosed: list.filter(n => !n.closed && n.keep)
     readonly property list<NotifData> popups: list.filter(n => n.popup)
-    property alias dnd: props.dnd
+    property alias dnd: dndAdapter.dnd
+    // Set once the stored value has been read, so the disk value doesn't re-fire the toast
+    property bool _dndLoaded: false
 
     property bool loaded
 
@@ -75,7 +77,7 @@ Singleton {
     }
 
     function shouldShowPopup(appName = ""): bool {
-        if (props.dnd || ShellState.anySidebarOpen())
+        if (root.dnd || ShellState.anySidebarOpen())
             return false;
         if (GlobalConfig.notifs.fullscreen === NotifsFullscreen.Off && hasFullscreen())
             return false;
@@ -110,6 +112,10 @@ Singleton {
     }
 
     onDndChanged: {
+        if (!_dndLoaded)
+            return; // value just came from disk at startup
+
+        dndStore.writeAdapter();
         if (!GlobalConfig.utilities.toasts.dndChanged)
             return;
 
@@ -144,12 +150,22 @@ Singleton {
                 }))))
     }
 
-    PersistentProperties {
-        id: props
+    // PersistentProperties only survives a config reload, not a process restart, so DND is
+    // backed by a real file (the FileView + JsonAdapter pattern used by WallpaperPauser).
+    FileView {
+        id: dndStore
 
-        property bool dnd
+        path: `${Paths.state}/notifs-dnd.json`
+        printErrors: false
 
-        reloadableId: "notifs"
+        onLoaded: root._dndLoaded = true
+        onLoadFailed: root._dndLoaded = true
+
+        JsonAdapter {
+            id: dndAdapter
+
+            property bool dnd: false
+        }
     }
 
     NotificationServer {
@@ -174,7 +190,7 @@ Singleton {
             });
             root.list = [comp, ...root.list];
 
-            if (!props.dnd && action !== NotifSourceAction.Silence && !root.isSilenced(notif.appName) && notif.appName !== "caelestia-cli" && !GlobalConfig.audio.sounds.disabledNotifApps.includes(notif.appName))
+            if (!root.dnd && action !== NotifSourceAction.Silence && !root.isSilenced(notif.appName) && notif.appName !== "caelestia-cli" && !GlobalConfig.audio.sounds.disabledNotifApps.includes(notif.appName))
                 Audio.playNotification();
         }
     }
@@ -221,19 +237,19 @@ Singleton {
         }
 
         function isDndEnabled(): bool {
-            return props.dnd;
+            return root.dnd;
         }
 
         function toggleDnd(): void {
-            props.dnd = !props.dnd;
+            root.dnd = !root.dnd;
         }
 
         function enableDnd(): void {
-            props.dnd = true;
+            root.dnd = true;
         }
 
         function disableDnd(): void {
-            props.dnd = false;
+            root.dnd = false;
         }
 
         target: "notifs"
