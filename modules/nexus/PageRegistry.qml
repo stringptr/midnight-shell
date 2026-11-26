@@ -53,6 +53,12 @@ QtObject {
                 "recolor strength",
                 "horizontal offset",
                 "vertical offset",
+                "wallpaper position",
+                "reposition wallpaper",
+                "move wallpaper",
+                "crop wallpaper",
+                "center wallpaper",
+                "reset wallpaper position",
                 "pause animated wallpapers on battery",
                 "pause animated wallpapers behind windows",
                 "animate wallpaper transitions",
@@ -248,6 +254,28 @@ QtObject {
                 "spasi",
                 "ukuran font",
                 "sudut"
+            ]
+        },
+        {
+            key: "profile",
+            label: Tr.tr("Profile"),
+            icon: "account_circle",
+            description: Tr.tr("Profile picture and crop"),
+            category: "appearance",
+            keywords: [
+                "profile",
+                "profile picture",
+                "profile picture crop",
+                "avatar",
+                "face",
+                ".face",
+                "user image",
+                "user picture",
+                "dashboard avatar",
+                "lock screen avatar",
+                "crop",
+                "reposition",
+                "foto profil"
             ]
         },
 

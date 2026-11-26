@@ -8,7 +8,6 @@ import Caelestia.Config
 import Caelestia.I18n
 import qs.components
 import qs.components.controls
-import qs.components.images
 import qs.services
 import qs.utils
 import qs.modules.nexus.common
@@ -37,6 +36,11 @@ PageBase {
     }
 
     title: qsTr("Wallpaper & style")
+
+    // Live drag state for the crop preview. The config is written only when the
+    // drag ends, so the wallpaper isn't re-cropped on every frame.
+    property real previewH: Config.background.wallpaperHorizontalOffset
+    property real previewV: Config.background.wallpaperVerticalOffset
 
     ColumnLayout {
         anchors.horizontalCenter: parent.horizontalCenter
@@ -142,14 +146,14 @@ PageBase {
                     }
                 }
 
-                FadeImage {
+                CropViewport {
                     id: wallImg
 
                     anchors.fill: parent
+                    enabled: Config.background.wallpaperEnabled
                     source: Wallpapers.getThumbnailPath(Wallpapers.current)
-                    preventInit: wallIndicatorLoader.opacity > 0
-                    fadeOutAnim: Anim.DefaultEffects
-                    fadeInAnim: Anim.SlowEffects
+                    hOffset: root.previewH
+                    vOffset: root.previewV
 
                     onSourceChanged: wallLoadDebounceTimer.restart()
 
@@ -158,6 +162,16 @@ PageBase {
                             wallLoadDebounceTimer.stop();
                             wallIndicatorLoader.opacity = 0;
                         }
+                    }
+
+                    onPanRequested: (h, v) => {
+                        root.previewH = h;
+                        root.previewV = v;
+                    }
+
+                    onPanFinished: (h, v) => {
+                        GlobalConfig.background.wallpaperHorizontalOffset = h;
+                        GlobalConfig.background.wallpaperVerticalOffset = v;
                     }
                 }
             }
@@ -260,30 +274,19 @@ PageBase {
             onMoved: v => GlobalConfig.background.wallpaperRecolorStrength = v
         }
 
-        SliderRow {
+        RowButton {
             Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
             Layout.fillWidth: true
-            icon: "swap_horiz"
-            label: qsTr("Horizontal offset")
-            valueLabel: Math.round(value * 100) + "%"
-            from: -1.0
-            to: 1.0
-            value: Config.background.wallpaperHorizontalOffset
-            enabled: Config.background.wallpaperEnabled
-            onMoved: v => GlobalConfig.background.wallpaperHorizontalOffset = v
-        }
-
-        SliderRow {
-            Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
-            Layout.fillWidth: true
-            icon: "swap_vert"
-            label: qsTr("Vertical offset")
-            valueLabel: Math.round(value * 100) + "%"
-            from: -1.0
-            to: 1.0
-            value: Config.background.wallpaperVerticalOffset
-            enabled: Config.background.wallpaperEnabled
-            onMoved: v => GlobalConfig.background.wallpaperVerticalOffset = v
+            icon: "restart_alt"
+            text: qsTr("Reset wallpaper position")
+            subtext: qsTr("Center the picture again")
+            disabled: !Config.background.wallpaperEnabled
+            onClicked: {
+                root.previewH = 0;
+                root.previewV = 0;
+                GlobalConfig.background.wallpaperHorizontalOffset = 0;
+                GlobalConfig.background.wallpaperVerticalOffset = 0;
+            }
         }
 
         SelectRow {

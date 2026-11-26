@@ -105,6 +105,10 @@ QtObject {
                 }
             }
         },
+        Component {
+            // Profile
+            ProfilePage {}
+        },
 
         // Connectivity
         Component {
