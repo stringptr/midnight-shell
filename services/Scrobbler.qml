@@ -6,23 +6,31 @@ import Caelestia
 import Caelestia.Config
 import Caelestia.I18n
 
-// Read-only Last.fm integration: profile, recent scrobbles and the artist /
-// album behind a selected scrobble. Nothing here writes to Last.fm, so only
-// unsigned Web API methods are used and no session key is needed.
+// Read-only listening history: profile, recent listens and the artist / album
+// behind a selected listen. Two providers back it — Last.fm and ListenBrainz —
+// selected by services.activeScrobbler. Nothing here writes to either service.
 Singleton {
     id: root
 
-    readonly property string apiBase: "https://ws.audioscrobbler.com/2.0/"
-    readonly property var requestHeaders: ({
-        "User-Agent": "MidnightShell/1.0"
-    })
+    LastfmProvider {
+        id: lastfmProvider
+    }
 
-    readonly property bool enabled: GlobalConfig.services.lastfmEnabled ?? false
-    readonly property string username: (GlobalConfig.services.lastfmUsername ?? "").trim()
-    readonly property string apiKey: (GlobalConfig.services.lastfmApiKey ?? "").trim()
-    readonly property bool hasCredentials: username !== "" && apiKey !== ""
+    ListenBrainzProvider {
+        id: listenBrainzProvider
+    }
+
+    readonly property var provider: (GlobalConfig.services.activeScrobbler ?? "lastfm") === "listenbrainz" ? listenBrainzProvider : lastfmProvider
+    readonly property string activeProviderKey: (GlobalConfig.services.activeScrobbler ?? "lastfm") === "listenbrainz" ? "listenbrainz" : "lastfm"
+    readonly property string providerName: provider.providerName
+
+    readonly property bool enabled: provider.enabled
+    readonly property string username: provider.username
+    readonly property bool hasCredentials: provider.hasCredentials
     readonly property bool configured: enabled && hasCredentials
-    readonly property bool keyLooksValid: /^[0-9a-f]{32}$/i.test(apiKey)
+    readonly property bool keyLooksValid: provider.keyLooksValid
+    readonly property string apiKey: provider.apiKey ?? ""
+    readonly property int refreshIntervalMs: provider.refreshIntervalMs
 
     property var profile: null
     property var recentTracks: []
@@ -70,10 +78,9 @@ Singleton {
     property double artistImagesAt: 0
 
     readonly property int chartTtl: 60 * 60 * 1000
-    readonly property int chartRequestInterval: 250
-    readonly property int chartPageLimit: 200
+    // Serialised requests; ListenBrainz needs at least one second between them.
+    readonly property int chartRequestInterval: Math.max(250, provider.minRequestIntervalMs ?? 0)
     readonly property int chartItemLimit: 50
-    readonly property int maxChartPages: 1000
     readonly property int metadataTtl: 24 * 60 * 60 * 1000
     readonly property int metadataErrorTtl: 5 * 60 * 1000
     readonly property int minAutoRefreshMs: 10000
@@ -189,7 +196,7 @@ Singleton {
         return Math.floor(maxTimerMs / 1000);
     }
 
-    function refreshIntervalMs(unit: var, value: var): int {
+    function refreshIntervalMsFor(unit: var, value: var): int {
         const normalized = normalizeRefreshUnit(unit);
         const max = maxRefreshValue(normalized);
         const amount = Math.max(1, Math.min(max, Number(value) || 1));
@@ -211,22 +218,22 @@ Singleton {
         loadingProfile = true;
         lastProfileAttempt = Date.now();
         const generation = feedGeneration;
-        request("user.getInfo", { user: username }, data => {
+        provider.fetchProfile(data => {
             if (generation !== feedGeneration)
                 return;
             loadingProfile = false;
-            if (!data || !data.user) {
-                console.warn("Last.fm profile request returned no user");
+            if (!data) {
+                console.warn(`${providerName} profile request returned no user`);
                 return;
             }
             lastProfileRefresh = Date.now();
-            profile = normalizeUser(data.user);
+            profile = data;
             cachePut(key, profile);
         }, message => {
             if (generation !== feedGeneration)
                 return;
             loadingProfile = false;
-            console.warn("Last.fm profile request failed:", sanitizeError(message));
+            console.warn(`${providerName} profile request failed:`, sanitizeError(message));
         });
     }
 
@@ -246,13 +253,11 @@ Singleton {
         loadingRecent = true;
         lastRecentAttempt = Date.now();
         const generation = feedGeneration;
-        const limit = Math.max(1, Math.min(50, GlobalConfig.services.lastfmRecentLimit ?? 10));
-        request("user.getRecentTracks", { user: username, limit: limit, extended: 1 }, data => {
+        const limit = provider.recentLimit;
+        provider.fetchRecent(limit, tracks => {
             if (generation !== feedGeneration)
                 return;
             loadingRecent = false;
-            const raw = data?.recenttracks?.track;
-            const tracks = asList(raw).map(normalizeTrack).filter(track => track && track.name !== "");
             lastRecentRefresh = Date.now();
             cachePut(key, tracks);
             error = "";
@@ -322,12 +327,13 @@ Singleton {
         if (!track)
             return;
 
-        loadArtist(track.artist, generation);
+        loadArtist(track, generation);
         if (track.album !== "")
-            loadAlbum(track.artist, track.album, generation);
+            loadAlbum(track, generation);
     }
 
-    function loadArtist(name: string, generation: int): void {
+    function loadArtist(track: var, generation: int): void {
+        const name = track?.artist ?? "";
         if (name === "") {
             if (generation === detailGeneration)
                 artist = null;
@@ -343,24 +349,26 @@ Singleton {
         }
 
         pendingDetails++;
-        request("artist.getInfo", { artist: name }, data => {
+        provider.fetchArtist(track, data => {
             if (generation !== detailGeneration)
                 return;
             pendingDetails = Math.max(0, pendingDetails - 1);
-            if (!data || !data.artist)
+            if (!data)
                 return;
-            artist = normalizeArtist(data.artist);
+            artist = data;
             cachePut(key, artist);
         }, message => {
             if (generation !== detailGeneration)
                 return;
             pendingDetails = Math.max(0, pendingDetails - 1);
             // Detail failures are non-fatal; the recent list still works.
-            console.warn("Last.fm artist request failed:", sanitizeError(message));
+            console.warn(`${providerName} artist request failed:`, sanitizeError(message));
         });
     }
 
-    function loadAlbum(artistName: string, albumName: string, generation: int): void {
+    function loadAlbum(track: var, generation: int): void {
+        const artistName = track?.artist ?? "";
+        const albumName = track?.album ?? "";
         if (artistName === "" || albumName === "") {
             if (generation === detailGeneration)
                 album = null;
@@ -376,26 +384,25 @@ Singleton {
         }
 
         pendingDetails++;
-        request("album.getInfo", { artist: artistName, album: albumName }, data => {
+        provider.fetchAlbum(track, data => {
             if (generation !== detailGeneration)
                 return;
             pendingDetails = Math.max(0, pendingDetails - 1);
-            if (!data || !data.album)
+            if (!data)
                 return;
-            album = normalizeAlbum(data.album);
+            album = data;
             cachePut(key, album);
         }, message => {
             if (generation !== detailGeneration)
                 return;
             pendingDetails = Math.max(0, pendingDetails - 1);
-            console.warn("Last.fm album request failed:", sanitizeError(message));
+            console.warn(`${providerName} album request failed:`, sanitizeError(message));
         });
     }
 
     // ── Charts ────────────────────────────────────────────────────────────
     // Cover grids use exact scrobble aggregation for custom/bounded ranges.
-    // Native Last.fm periods are kept for artist/album charts, and overall
-    // song charts use the native top tracks plus lazy visible-tile details.
+    // Native provider periods are kept where they exist.
 
     function normalizeChartEntity(entity: var): string {
         return entity === "artist" || entity === "track" ? entity : "album";
@@ -414,25 +421,7 @@ Singleton {
     }
 
     function nativePeriod(unit: var, value: var): string {
-        const normalized = normalizeChartUnit(unit);
-        if (normalized === "overall")
-            return "overall";
-        const amount = normalizeChartValue(normalized, value);
-        if (normalized === "week" && amount === 1)
-            return "7day";
-        if (normalized === "month") {
-            if (amount === 1)
-                return "1month";
-            if (amount === 3)
-                return "3month";
-            if (amount === 6)
-                return "6month";
-            if (amount === 12)
-                return "12month";
-        }
-        if (normalized === "year" && amount === 1)
-            return "12month";
-        return "";
+        return provider.nativePeriod(normalizeChartUnit(unit), normalizeChartValue(unit, value));
     }
 
     function chartKey(entity: var, unit: var, value: var): string {
@@ -594,81 +583,48 @@ Singleton {
     }
 
     function fetchNativeChart(key: string, generation: int, entity: string, period: string): void {
-        const method = entity === "artist" ? "user.getTopArtists" : entity === "album" ? "user.getTopAlbums" : "user.getTopTracks";
         setChart(key, { native: true, pagesTotal: 1 });
-        enqueueChartTask(function (): void {
-            if (!isChartCurrent(key, generation)) {
-                finishChartTask();
+        provider.fetchNativeChart(entity, period, chartItemLimit, queueRequest, items => {
+            if (!isChartCurrent(key, generation))
                 return;
-            }
-            request(method, {
-                user: username,
-                period: period,
-                limit: chartItemLimit
-            }, data => {
-                finishChartTask();
-                if (!isChartCurrent(key, generation))
-                    return;
-                const items = normalizeTopChart(entity, data);
-                finishChart(key, generation, items);
-            }, message => {
-                finishChartTask();
-                if (!isChartCurrent(key, generation))
-                    return;
-                failChart(key, generation, message);
-            });
+            finishChart(key, generation, items);
+        }, message => {
+            if (!isChartCurrent(key, generation))
+                return;
+            failChart(key, generation, message);
         });
-    }
-
-    function normalizeTopChart(entity: string, data: var): var {
-        let list = [];
-        if (entity === "artist")
-            list = asList(data?.topartists?.artist);
-        else if (entity === "album")
-            list = asList(data?.topalbums?.album);
-        else
-            list = asList(data?.toptracks?.track);
-
-        return list.map(entry => {
-            if (!entry)
-                return null;
-            const name = textOf(entry.name);
-            if (name === "")
-                return null;
-            const artist = entity === "artist" ? name : textOf(entry.artist);
-            const album = entity === "album" ? name : "";
-            return {
-                name: name,
-                artist: artist,
-                album: album,
-                image: imageOf(entry.image),
-                url: entry.url ?? "",
-                count: Number(entry.playcount ?? 0)
-            };
-        }).filter(entry => entry !== null).slice(0, chartItemLimit);
     }
 
     function startAggregation(key: string, generation: int, entity: string, unit: string, value: int): void {
         const bounds = chartBounds(unit, value);
-        const state = {
-            totals: ({}),
-            pagesDone: 0,
-            pagesTotal: 0,
-            from: bounds.from,
-            to: bounds.to,
-            imageMap: null
-        };
-
         if (entity === "artist") {
-            withArtistImages(key, generation, function (): void {
-                // Prefer the artist portraits; scrobble art is the fallback.
-                state.imageMap = artistImages;
-                fetchRecentPage(key, generation, entity, state, 1);
+            withArtistImages(key, generation, function () {
+                runAggregation(key, generation, entity, bounds);
             });
             return;
         }
+        runAggregation(key, generation, entity, bounds);
+    }
 
-        fetchRecentPage(key, generation, entity, state, 1);
+    function runAggregation(key: string, generation: int, entity: string, bounds: var): void {
+        provider.aggregateChart(entity, bounds.from, bounds.to, chartItemLimit, queueRequest, function (done, total) {
+            setChartProgress(key, generation, done, total);
+        }, function (items) {
+            if (!isChartCurrent(key, generation))
+                return;
+            if (entity === "artist") {
+                for (const item of items) {
+                    const image = artistImages[String(item.artist).toLowerCase()];
+                    if (image)
+                        item.image = image;
+                }
+            }
+            finishChart(key, generation, items);
+        }, function (message) {
+            if (!isChartCurrent(key, generation))
+                return;
+            failChart(key, generation, message);
+        });
     }
 
     function chartBounds(unit: string, value: int): var {
@@ -692,140 +648,19 @@ Singleton {
             return;
         }
 
-        enqueueChartTask(function (): void {
-            if (!isChartCurrent(key, generation)) {
-                finishChartTask();
+        provider.fetchArtistImages(queueRequest, function (map) {
+            if (!isChartCurrent(key, generation))
                 return;
-            }
-            request("user.getTopArtists", {
-                user: username,
-                period: "overall",
-                limit: 100
-            }, data => {
-                finishChartTask();
-                if (!isChartCurrent(key, generation))
-                    return;
-                const map = ({});
-                for (const artist of asList(data?.topartists?.artist)) {
-                    const name = textOf(artist?.name);
-                    if (name !== "")
-                        map[name.toLowerCase()] = imageOf(artist?.image);
-                }
-                artistImages = map;
-                artistImagesAt = Date.now();
-                next();
-            }, message => {
-                finishChartTask();
-                if (!isChartCurrent(key, generation))
-                    return;
-                // Images are optional; the representative track art is used.
-                console.warn("Last.fm artist image request failed:", sanitizeError(message));
-                next();
-            });
+            artistImages = map;
+            artistImagesAt = Date.now();
+            next();
+        }, function (message) {
+            if (!isChartCurrent(key, generation))
+                return;
+            // Images are optional; representative track art is the fallback.
+            console.warn(`${providerName} artist image request failed:`, sanitizeError(message));
+            next();
         });
-    }
-
-    function fetchRecentPage(key: string, generation: int, entity: string, state: var, page: int): void {
-        enqueueChartTask(function (): void {
-            if (!isChartCurrent(key, generation)) {
-                finishChartTask();
-                return;
-            }
-            request("user.getRecentTracks", {
-                user: username,
-                from: state.from,
-                to: state.to,
-                page: page,
-                limit: chartPageLimit,
-                extended: 1
-            }, data => {
-                finishChartTask();
-                if (!isChartCurrent(key, generation))
-                    return;
-
-                if (page === 1) {
-                    const attr = data?.recenttracks?.["@attr"];
-                    const total = Math.max(1, Math.round(Number(attr?.totalPages ?? 1)));
-                    if (total > maxChartPages) {
-                        failChart(key, generation, Tr.tr("This range is too large to load exactly. Choose Overall or a shorter range."));
-                        return;
-                    }
-                    state.pagesTotal = total;
-                }
-
-                for (const track of asList(data?.recenttracks?.track))
-                    accumulateChartTrack(state, entity, normalizeTrack(track));
-
-                state.pagesDone++;
-                setChartProgress(key, generation, state.pagesDone, state.pagesTotal);
-
-                if (page < state.pagesTotal)
-                    fetchRecentPage(key, generation, entity, state, page + 1);
-                else
-                    finishAggregation(key, generation, entity, state);
-            }, message => {
-                finishChartTask();
-                if (!isChartCurrent(key, generation))
-                    return;
-                failChart(key, generation, message);
-            });
-        });
-    }
-
-    function accumulateChartTrack(state: var, entity: string, track: var): void {
-        if (!track || track.nowPlaying || track.name === "" || track.artist === "")
-            return;
-
-        let key = "";
-        let name = "";
-        let album = "";
-        if (entity === "artist") {
-            key = track.artist.toLowerCase();
-            name = track.artist;
-        } else if (entity === "album") {
-            if (track.album === "")
-                return;
-            key = `${track.artist.toLowerCase()}|${track.album.toLowerCase()}`;
-            name = track.album;
-            album = track.album;
-        } else {
-            key = `${track.artist.toLowerCase()}|${track.name.toLowerCase()}|${track.album.toLowerCase()}`;
-            name = track.name;
-            album = track.album;
-        }
-
-        const existing = state.totals[key] ?? {
-            name: name,
-            artist: track.artist,
-            album: album,
-            image: "",
-            url: "",
-            count: 0
-        };
-        existing.count++;
-        if (existing.image === "" && track.image !== "")
-            existing.image = track.image;
-        if (existing.url === "" && track.url !== "")
-            existing.url = track.url;
-        state.totals[key] = existing;
-    }
-
-    function finishAggregation(key: string, generation: int, entity: string, state: var): void {
-        const items = Object.keys(state.totals).map(itemKey => state.totals[itemKey]).sort((a, b) => {
-            if (b.count !== a.count)
-                return b.count - a.count;
-            return String(a.name ?? "").localeCompare(String(b.name ?? ""));
-        }).slice(0, chartItemLimit);
-
-        if (entity === "artist" && state.imageMap) {
-            for (const item of items) {
-                const image = state.imageMap[String(item.artist).toLowerCase()];
-                if (image)
-                    item.image = image;
-            }
-        }
-
-        finishChart(key, generation, items);
     }
 
     // ── Lazy cover metadata ──────────────────────────────────────────────
@@ -838,11 +673,6 @@ Singleton {
 
     function trackDetailKey(artist: string, track: string): string {
         return `${artist.trim().toLowerCase()}|${track.trim().toLowerCase()}`;
-    }
-
-    function parseReleaseYear(value: var): string {
-        const match = String(value ?? "").match(/\b(19|20)\d{2}\b/);
-        return match ? match[0] : "";
     }
 
     function setAlbumYear(key: string, entry: var): void {
@@ -879,35 +709,23 @@ Singleton {
             at: current?.at ?? 0
         });
         const generation = metadataGeneration;
-        enqueueChartTask(function (): void {
-            if (generation !== metadataGeneration) {
-                finishChartTask();
+        provider.fetchAlbumYear(artist, album, queueRequest, function (year) {
+            if (generation !== metadataGeneration)
                 return;
-            }
-            request("album.getInfo", {
-                artist: artist,
-                album: album
-            }, data => {
-                finishChartTask();
-                if (generation !== metadataGeneration)
-                    return;
-                const year = parseReleaseYear(data?.album?.releasedate);
-                setAlbumYear(key, {
-                    year: year,
-                    loading: false,
-                    error: "",
-                    at: Date.now()
-                });
-            }, message => {
-                finishChartTask();
-                if (generation !== metadataGeneration)
-                    return;
-                setAlbumYear(key, {
-                    year: "",
-                    loading: false,
-                    error: sanitizeError(message),
-                    at: Date.now()
-                });
+            setAlbumYear(key, {
+                year: year,
+                loading: false,
+                error: "",
+                at: Date.now()
+            });
+        }, function (message) {
+            if (generation !== metadataGeneration)
+                return;
+            setAlbumYear(key, {
+                year: "",
+                loading: false,
+                error: sanitizeError(message),
+                at: Date.now()
             });
         });
     }
@@ -934,37 +752,25 @@ Singleton {
             at: current?.at ?? 0
         });
         const generation = metadataGeneration;
-        enqueueChartTask(function (): void {
-            if (generation !== metadataGeneration) {
-                finishChartTask();
+        provider.fetchTrackDetail(artist, track, queueRequest, function (album) {
+            if (generation !== metadataGeneration)
                 return;
-            }
-            request("track.getInfo", {
-                artist: artist,
-                track: track
-            }, data => {
-                finishChartTask();
-                if (generation !== metadataGeneration)
-                    return;
-                const album = textOf(data?.track?.album?.title);
-                setTrackDetail(key, {
-                    album: album,
-                    loading: false,
-                    error: "",
-                    at: Date.now()
-                });
-                if (album !== "" && needYear)
-                    ensureAlbumYear(artist, album);
-            }, message => {
-                finishChartTask();
-                if (generation !== metadataGeneration)
-                    return;
-                setTrackDetail(key, {
-                    album: "",
-                    loading: false,
-                    error: sanitizeError(message),
-                    at: Date.now()
-                });
+            setTrackDetail(key, {
+                album: album,
+                loading: false,
+                error: "",
+                at: Date.now()
+            });
+            if (album !== "" && needYear)
+                ensureAlbumYear(artist, album);
+        }, function (message) {
+            if (generation !== metadataGeneration)
+                return;
+            setTrackDetail(key, {
+                album: "",
+                loading: false,
+                error: sanitizeError(message),
+                at: Date.now()
             });
         });
     }
@@ -1032,20 +838,27 @@ Singleton {
         }
     }
 
-    // Serialize chart-related requests so exact aggregation and metadata
-    // lookups stay under Last.fm's rate limit.
+    // Serialize chart-related requests so exact aggregation, metadata lookups
+    // and ListenBrainz's one-request-per-second cap are respected.
     function enqueueChartTask(task: var): void {
         const next = chartQueue.slice();
         next.push(task);
         chartQueue = next;
     }
 
+    // Providers hand back a request-producer that takes a finish() callback.
+    function queueRequest(requestFn: var): void {
+        enqueueChartTask(function () {
+            requestFn(finishChartTask);
+        });
+    }
+
     function runNextChartTask(): void {
         if (chartRequestActive)
             return;
         // Drop cancelled/stale tasks immediately. This matters when a range is
-        // stepped quickly: the final request should not wait 250 ms per obsolete
-        // task in front of it.
+        // stepped quickly: the final request should not wait behind obsolete
+        // tasks.
         while (chartQueue.length > 0 && !chartRequestActive) {
             const next = chartQueue.slice();
             const task = next.shift();
@@ -1055,7 +868,7 @@ Singleton {
                 task();
             } catch (e) {
                 chartRequestActive = false;
-                console.warn("Last.fm chart task failed:", sanitizeError(String(e)));
+                console.warn(`${providerName} chart task failed:`, sanitizeError(String(e)));
             }
         }
     }
@@ -1064,34 +877,15 @@ Singleton {
         chartRequestActive = false;
     }
 
-
-    // Used by the Nexus page. Works even while the integration is disabled, so
-    // the key can be checked before turning the surfaces on.
+    // Used by the Nexus pages. Works even while the integration is disabled, so
+    // credentials can be checked before turning the surfaces on.
     function testConnection(callback: var): void {
-        if (username === "" || apiKey === "") {
-            callback(false, Tr.tr("Enter a username and an API key first"));
-            return;
-        }
+        provider.testConnection(callback);
+    }
 
-        Requests.get(apiUrl("user.getInfo", { user: username }), text => {
-            let data;
-            try {
-                data = JSON.parse(text);
-            } catch (e) {
-                callback(false, Tr.tr("Last.fm returned an unreadable response"));
-                return;
-            }
-
-            if (data?.user) {
-                callback(true, Tr.tr("Connected as %1").arg(data.user.name ?? username));
-                return;
-            }
-
-            callback(false, data?.message ?? Tr.tr("Last.fm rejected the request"));
-        }, (message, metadata) => {
-            const status = metadata?.statusCode ?? 0;
-            callback(false, classifyError(message, status));
-        }, requestHeaders);
+    // Test a specific backend regardless of which one is active.
+    function testProvider(key: string, callback: var): void {
+        (key === "listenbrainz" ? listenBrainzProvider : lastfmProvider).testConnection(callback);
     }
 
     function clearCache(): void {
@@ -1100,64 +894,12 @@ Singleton {
         resetCharts();
     }
 
-    function apiUrl(method: string, params: var): string {
-        let url = `${apiBase}?method=${encodeURIComponent(method)}&api_key=${encodeURIComponent(apiKey)}&format=json&autocorrect=1`;
-        for (const key in params) {
-            const value = params[key];
-            if (value === undefined || value === null || value === "")
-                continue;
-            url += `&${encodeURIComponent(key)}=${encodeURIComponent(value)}`;
-        }
-        return url;
-    }
-
-    function request(method: string, params: var, onSuccess: var, onError: var): void {
-        if (apiKey === "") {
-            if (onError)
-                onError(Tr.tr("Set up your Last.fm API key first"));
-            return;
-        }
-
-        Requests.get(apiUrl(method, params), (text, metadata) => {
-            let data;
-            try {
-                data = JSON.parse(text);
-            } catch (e) {
-                if (onError)
-                    onError(Tr.tr("Last.fm returned an unreadable response"));
-                return;
-            }
-
-            if (data && data.error) {
-                if (onError)
-                    onError(data.message ?? Tr.tr("Last.fm rejected the request"));
-                return;
-            }
-
-            if (onSuccess)
-                onSuccess(data, metadata);
-        }, (message, metadata) => {
-            const status = metadata?.statusCode ?? 0;
-            if (onError)
-                onError(classifyError(message, status));
-        }, requestHeaders);
-    }
-
     function sanitizeError(message: string): string {
         return String(message ?? "")
-            .replace(/https?:\/\/\S+\?\S+/g, "Last.fm")
-            .replace(/api_key=[^&\s]+/gi, "api_key=…")
+            .replace(/https?:\/\/\S+/g, providerName)
+            .replace(/\b(api_key|token)=[^&\s]+/gi, "$1=…")
             .replace(/\s+/g, " ")
             .trim();
-    }
-
-    function classifyError(message: string, status: int): string {
-        if (status === 400 || status === 403)
-            return Tr.tr("Last.fm rejected the request. Check the username and API key.");
-        if (status > 0)
-            return Tr.tr("Last.fm request failed (HTTP %1)").arg(status);
-        const clean = sanitizeError(message);
-        return clean !== "" ? clean : Tr.tr("Could not reach Last.fm");
     }
 
     function cacheGet(key: string, ttl: int, force: bool): var {
@@ -1175,125 +917,6 @@ Singleton {
         cache[key] = {
             at: Date.now(),
             value: value
-        };
-    }
-
-    function asList(value: var): var {
-        if (value === undefined || value === null)
-            return [];
-        return Array.isArray(value) ? value : [value];
-    }
-
-    function textOf(value: var): string {
-        if (value === undefined || value === null)
-            return "";
-        if (typeof value === "string")
-            return value;
-        if (typeof value === "number")
-            return String(value);
-        return value["#text"] ?? value.name ?? "";
-    }
-
-    function imageOf(images: var): string {
-        const list = asList(images);
-        const sizes = ["mega", "extralarge", "large", "medium", "small"];
-
-        for (const size of sizes) {
-            for (const image of list) {
-                if (image && image.size === size && textOf(image) !== "")
-                    return textOf(image);
-            }
-        }
-
-        for (const image of list) {
-            const url = textOf(image);
-            if (url !== "")
-                return url;
-        }
-
-        return "";
-    }
-
-    function plainText(html: var): string {
-        if (!html)
-            return "";
-        return String(html)
-            .replace(/<a[^>]*>\s*Read more on Last\.fm\s*<\/a>\.?/gi, "")
-            .replace(/<[^>]+>/g, " ")
-            .replace(/&amp;/g, "&")
-            .replace(/&lt;/g, "<")
-            .replace(/&gt;/g, ">")
-            .replace(/&quot;/g, "\"")
-            .replace(/&#39;/g, "'")
-            .replace(/\s+/g, " ")
-            .trim();
-    }
-
-    function normalizeTrack(track: var): var {
-        if (!track)
-            return null;
-        return {
-            name: textOf(track.name),
-            artist: textOf(track.artist),
-            album: textOf(track.album),
-            image: imageOf(track.image),
-            url: track.url ?? "",
-            loved: track.loved === "1" || track.loved === 1 || track.loved === true,
-            nowPlaying: track["@attr"]?.nowplaying === "true",
-            timestamp: Number(track.date?.uts ?? 0),
-            mbid: track.mbid ?? ""
-        };
-    }
-
-    function normalizeUser(user: var): var {
-        return {
-            name: user.name ?? "",
-            realname: user.realname ?? "",
-            image: imageOf(user.image),
-            url: user.url ?? "",
-            country: user.country ?? "",
-            age: Number(user.age ?? 0),
-            subscriber: user.subscriber === "1" || user.subscriber === 1 || user.subscriber === true,
-            playcount: Number(user.playcount ?? 0),
-            artistCount: Number(user.artist_count ?? 0),
-            albumCount: Number(user.album_count ?? 0),
-            trackCount: Number(user.track_count ?? 0),
-            registered: Number(user.registered?.unixtime ?? 0)
-        };
-    }
-
-    function normalizeArtist(artistInfo: var): var {
-        return {
-            name: artistInfo.name ?? "",
-            image: imageOf(artistInfo.image),
-            url: artistInfo.url ?? "",
-            listeners: Number(artistInfo.stats?.listeners ?? 0),
-            playcount: Number(artistInfo.stats?.playcount ?? 0),
-            tags: asList(artistInfo.tags?.tag).map(textOf).filter(tag => tag !== "").slice(0, 6),
-            similar: asList(artistInfo.similar?.artist).map(similar => ({
-                name: similar?.name ?? "",
-                url: similar?.url ?? "",
-                image: imageOf(similar?.image)
-            })).filter(similar => similar.name !== "").slice(0, 4),
-            bio: plainText(artistInfo.bio?.summary ?? "")
-        };
-    }
-
-    function normalizeAlbum(albumInfo: var): var {
-        return {
-            name: albumInfo.name ?? "",
-            artist: textOf(albumInfo.artist),
-            image: imageOf(albumInfo.image),
-            url: albumInfo.url ?? "",
-            listeners: Number(albumInfo.listeners ?? 0),
-            playcount: Number(albumInfo.playcount ?? 0),
-            releaseDate: albumInfo.releasedate ?? "",
-            tracks: asList(albumInfo.tracks?.track).map(track => ({
-                name: track?.name ?? "",
-                duration: Number(track?.duration ?? 0)
-            })).filter(track => track.name !== ""),
-            tags: asList(albumInfo.tags?.tag).map(textOf).filter(tag => tag !== "").slice(0, 6),
-            wiki: plainText(albumInfo.wiki?.summary ?? "")
         };
     }
 
@@ -1348,7 +971,7 @@ Singleton {
     Timer {
         id: pollTimer
 
-        interval: Math.max(10000, GlobalConfig.services.lastfmRefreshInterval ?? 30000)
+        interval: Math.max(10000, root.refreshIntervalMs)
         repeat: true
         running: root.dashboardSurfaces > 0 && root.configured
         // Acquiring the dashboard should not force a request; a hover that
@@ -1356,10 +979,7 @@ Singleton {
         // The periodic tick still forces, since that interval is explicit.
         triggeredOnStart: false
         onTriggered: {
-            // The dashboard interval is explicit, so bypass the short feed cache
-            // when it is shorter than the cache lifetime.
             root.refreshRecent(true);
-            // Cached for five minutes, so this only hits the API occasionally.
             root.refreshProfile(false);
         }
     }
@@ -1374,6 +994,10 @@ Singleton {
     }
 
     Connections {
+        function onActiveScrobblerChanged(): void {
+            root.credentialsChanged();
+        }
+
         function onLastfmEnabledChanged(): void {
             root.credentialsChanged();
         }
@@ -1383,6 +1007,22 @@ Singleton {
         }
 
         function onLastfmApiKeyChanged(): void {
+            root.credentialsChanged();
+        }
+
+        function onListenbrainzEnabledChanged(): void {
+            root.credentialsChanged();
+        }
+
+        function onListenbrainzUsernameChanged(): void {
+            root.credentialsChanged();
+        }
+
+        function onListenbrainzTokenChanged(): void {
+            root.credentialsChanged();
+        }
+
+        function onListenbrainzApiBaseChanged(): void {
             root.credentialsChanged();
         }
 

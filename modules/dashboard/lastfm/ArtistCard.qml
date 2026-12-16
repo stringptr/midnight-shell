@@ -11,7 +11,7 @@ import qs.services
 StyledRect {
     id: root
 
-    readonly property var artist: Lastfm.artist
+    readonly property var artist: Scrobbler.artist
     property bool active: true
 
     implicitHeight: content.implicitHeight + Tokens.padding.medium * 2
@@ -53,7 +53,7 @@ StyledRect {
                 StyledText {
                     Layout.fillWidth: true
                     visible: root.artist !== null
-                    text: root.artist ? Tr.tr("%1 listeners · %2 scrobbles").arg(Lastfm.formatCount(root.artist.listeners)).arg(Lastfm.formatCount(root.artist.playcount)) : ""
+                    text: root.artist ? Tr.tr("%1 listeners · %2 scrobbles").arg(Scrobbler.formatCount(root.artist.listeners)).arg(Scrobbler.formatCount(root.artist.playcount)) : ""
                     color: Colours.palette.m3onSurfaceVariant
                     font: Tokens.font.label.small
                     elide: Text.ElideRight
@@ -61,7 +61,7 @@ StyledRect {
             }
 
             LoadingIndicator {
-                visible: root.artist === null && Lastfm.loadingDetails
+                visible: root.artist === null && Scrobbler.loadingDetails
                 animated: root.active
                 implicitSize: 22
             }
@@ -117,7 +117,7 @@ StyledRect {
 
         StyledText {
             Layout.fillWidth: true
-            visible: root.artist === null && !Lastfm.loadingDetails
+            visible: root.artist === null && !Scrobbler.loadingDetails
             text: Tr.tr("No artist info")
             color: Colours.palette.m3outline
             font: Tokens.font.label.small

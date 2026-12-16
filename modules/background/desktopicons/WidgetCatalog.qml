@@ -144,7 +144,7 @@ QtObject {
         },
         {
             type: "lastfm",
-            name: qsTr("Last.fm"),
+            name: qsTr("Listening"),
             icon: "music_note",
             size: { w: 3, h: 2 },
             min: { w: 2, h: 1 },

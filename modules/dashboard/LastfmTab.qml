@@ -24,15 +24,15 @@ Item {
     readonly property bool surfaceActive: root.screenState.dashboard && root.tabActive
 
     readonly property string emptyState: {
-        if (!Lastfm.hasCredentials)
+        if (!Scrobbler.hasCredentials)
             return "setup";
-        if (!Lastfm.enabled)
+        if (!Scrobbler.enabled)
             return "disabled";
-        if (Lastfm.recentTracks.length > 0)
+        if (Scrobbler.recentTracks.length > 0)
             return "";
-        if (Lastfm.error !== "")
+        if (Scrobbler.error !== "")
             return "error";
-        if (Lastfm.loadingRecent || Lastfm.loadingProfile)
+        if (Scrobbler.loadingRecent || Scrobbler.loadingProfile)
             return "loading";
         return "empty";
     }
@@ -42,10 +42,10 @@ Item {
     function syncActive(): void {
         if (root.surfaceActive && !acquired) {
             acquired = true;
-            Lastfm.acquire();
+            Scrobbler.acquire();
         } else if (!root.surfaceActive && acquired) {
             acquired = false;
-            Lastfm.release();
+            Scrobbler.release();
         }
     }
 
@@ -57,7 +57,7 @@ Item {
     Component.onCompleted: syncActive()
     Component.onDestruction: {
         if (acquired)
-            Lastfm.release();
+            Scrobbler.release();
     }
 
     RowLayout {
@@ -115,7 +115,7 @@ Item {
                 AlbumCard {
                     Layout.fillWidth: true
                     active: root.surfaceActive
-                    visible: Lastfm.selectedTrack !== null && Lastfm.selectedTrack.album !== ""
+                    visible: Scrobbler.selectedTrack !== null && Scrobbler.selectedTrack.album !== ""
                 }
             }
         }
@@ -142,33 +142,33 @@ Item {
         title: {
             switch (root.emptyState) {
             case "setup":
-                return Tr.tr("Set up Last.fm");
+                return Tr.tr("Set up %1").arg(Scrobbler.providerName);
             case "disabled":
-                return Tr.tr("Last.fm is off");
+                return Tr.tr("%1 is off").arg(Scrobbler.providerName);
             case "error":
-                return Tr.tr("Could not reach Last.fm");
+                return Tr.tr("Could not reach %1").arg(Scrobbler.providerName);
             case "loading":
-                return Tr.tr("Loading your scrobbles…");
+                return Tr.tr("Loading your listens…");
             default:
-                return Tr.tr("No scrobbles yet");
+                return Tr.tr("No listens yet");
             }
         }
         subtitle: {
             switch (root.emptyState) {
             case "setup":
-                return Tr.tr("Add your username and API key in Settings → Services → Last.fm.");
+                return Tr.tr("Add your username and token in Settings → Services → %1.").arg(Scrobbler.providerName);
             case "disabled":
-                return Tr.tr("Enable it in Settings → Services → Last.fm.");
+                return Tr.tr("Enable it in Settings → Services → %1.").arg(Scrobbler.providerName);
             case "error":
-                return Lastfm.error;
+                return Scrobbler.error;
             case "loading":
                 return "";
             default:
-                return Tr.tr("Scrobbles will show up here once you listen to something.");
+                return Tr.tr("Listens will show up here once you listen to something.");
             }
         }
         actionText: root.emptyState === "error" ? Tr.tr("Retry") : ""
-        onAction: Lastfm.reload(true)
+        onAction: Scrobbler.reload(true)
     }
 
     Connections {

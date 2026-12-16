@@ -26,7 +26,7 @@ ColumnLayout {
         }
 
         StyledText {
-            text: Lastfm.formatCount(Lastfm.recentTracks.length)
+            text: Scrobbler.formatCount(Scrobbler.recentTracks.length)
             color: Colours.palette.m3outline
             font: Tokens.font.label.small
         }
@@ -40,7 +40,7 @@ ColumnLayout {
 
         clip: true
         spacing: Tokens.spacing.extraSmall
-        model: Lastfm.recentTracks
+        model: Scrobbler.recentTracks
 
         ScrollBar.vertical: StyledScrollBar {
             flickable: list
@@ -52,7 +52,7 @@ ColumnLayout {
             required property int index
             required property var modelData
 
-            readonly property bool selected: row.index === Lastfm.selectedIndex
+            readonly property bool selected: row.index === Scrobbler.selectedIndex
 
             width: ListView.view.width
             implicitHeight: 48
@@ -61,7 +61,7 @@ ColumnLayout {
 
             StateLayer {
                 radius: Tokens.rounding.medium
-                onClicked: Lastfm.selectTrack(row.index)
+                onClicked: Scrobbler.selectTrack(row.index)
             }
 
             RowLayout {
@@ -113,7 +113,7 @@ ColumnLayout {
 
                 StyledText {
                     Layout.alignment: Qt.AlignVCenter
-                    text: row.modelData.nowPlaying ? Tr.tr("Now") : Lastfm.relativeTime(row.modelData.timestamp)
+                    text: row.modelData.nowPlaying ? Tr.tr("Now") : Scrobbler.relativeTime(row.modelData.timestamp)
                     color: Colours.palette.m3outline
                     font: Tokens.font.label.small
                     horizontalAlignment: Text.AlignRight

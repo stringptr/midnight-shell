@@ -283,6 +283,9 @@ QtObject {
                 Component {
                     NotificationSourcesPage {}
                 }
+                Component {
+                    ListenBrainzPage {}
+                }
             }
         },
         Component {

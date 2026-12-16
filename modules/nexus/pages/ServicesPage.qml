@@ -284,6 +284,13 @@ PageBase {
             onClicked: root.nState.openSubPage(7)
         }
 
+        NavRow {
+            icon: "headphones"
+            text: Tr.tr("ListenBrainz")
+            subtext: Tr.tr("Profile, recent listens and music info")
+            onClicked: root.nState.openSubPage(9)
+        }
+
         SelectRow {
             Layout.fillWidth: true
             last: true

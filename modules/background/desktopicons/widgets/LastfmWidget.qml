@@ -23,17 +23,17 @@ Item {
     }
     readonly property bool isGrid: root.mode === "grid"
     readonly property int limit: Math.max(1, Math.min(20, frame?.config?.limit ?? 10))
-    readonly property var track: Lastfm.nowPlaying ?? Lastfm.recentTracks[0] ?? null
+    readonly property var track: Scrobbler.nowPlaying ?? Scrobbler.recentTracks[0] ?? null
 
     // Rows that fit in the current height, so a resized widget never clips.
     readonly property int visibleCount: Math.max(1, Math.min(limit, Math.floor((height - 22) / 34)))
 
     // Cover grid configuration.
-    readonly property string chartEntity: Lastfm.normalizeChartEntity(frame?.config?.chartEntity ?? "album")
-    readonly property string chartUnit: Lastfm.normalizeChartUnit(frame?.config?.chartUnit ?? "month")
-    readonly property int chartValue: Lastfm.normalizeChartValue(chartUnit, frame?.config?.chartValue ?? 3)
-    readonly property string chartKey: Lastfm.chartKey(chartEntity, chartUnit, chartValue)
-    readonly property var chart: Lastfm.charts[chartKey] ?? null
+    readonly property string chartEntity: Scrobbler.normalizeChartEntity(frame?.config?.chartEntity ?? "album")
+    readonly property string chartUnit: Scrobbler.normalizeChartUnit(frame?.config?.chartUnit ?? "month")
+    readonly property int chartValue: Scrobbler.normalizeChartValue(chartUnit, frame?.config?.chartValue ?? 3)
+    readonly property string chartKey: Scrobbler.chartKey(chartEntity, chartUnit, chartValue)
+    readonly property var chart: Scrobbler.charts[chartKey] ?? null
     readonly property var chartItems: chart?.items ?? []
     readonly property bool chartLoading: chart?.loading ?? false
     readonly property string chartError: chart?.error ?? ""
@@ -41,31 +41,31 @@ Item {
 
     // Per-widget refresh. Feed widgets share the service cache; the grid has
     // its own chart data.
-    readonly property string refreshUnit: Lastfm.normalizeRefreshUnit(frame?.config?.refreshUnit ?? Lastfm.defaultRefreshUnit(mode))
+    readonly property string refreshUnit: Scrobbler.normalizeRefreshUnit(frame?.config?.refreshUnit ?? Scrobbler.defaultRefreshUnit(mode))
     readonly property int refreshValue: {
-        const fallback = Lastfm.defaultRefreshValue(root.mode);
+        const fallback = Scrobbler.defaultRefreshValue(root.mode);
         const value = Number(frame?.config?.refreshValue ?? fallback);
-        return Math.max(1, Math.min(Lastfm.maxRefreshValue(root.refreshUnit), Math.round(value) || fallback));
+        return Math.max(1, Math.min(Scrobbler.maxRefreshValue(root.refreshUnit), Math.round(value) || fallback));
     }
-    readonly property int refreshMs: Lastfm.refreshIntervalMs(refreshUnit, refreshValue)
+    readonly property int refreshMs: Scrobbler.refreshIntervalMsFor(refreshUnit, refreshValue)
     // Coarse QML timers may wake slightly early; leave enough headroom that the
     // service's strict interval check still accepts the tick.
-    readonly property int refreshTimerMs: Math.min(Lastfm.maxTimerMs, root.refreshMs + Math.max(1000, Math.round(root.refreshMs * 0.06)))
+    readonly property int refreshTimerMs: Math.min(Scrobbler.maxTimerMs, root.refreshMs + Math.max(1000, Math.round(root.refreshMs * 0.06)))
 
-    readonly property bool needsSetup: !Lastfm.hasCredentials || !Lastfm.enabled
-    readonly property bool disabled: Lastfm.hasCredentials && !Lastfm.enabled
+    readonly property bool needsSetup: !Scrobbler.hasCredentials || !Scrobbler.enabled
+    readonly property bool disabled: Scrobbler.hasCredentials && !Scrobbler.enabled
     // The desktop controller pauses this while the desktop is hidden, covered
     // by app windows, or in game mode. The Nexus live preview shares that
     // controller but is not on the desktop, so it stays live.
     readonly property bool widgetActive: root.frame?.isPreview === true || (root.controller?.widgetsActive ?? true)
-    readonly property bool feedFailed: Lastfm.configured && Lastfm.recentTracks.length === 0 && Lastfm.error !== "" && !Lastfm.loadingRecent
-    readonly property bool gridFailed: root.isGrid && Lastfm.configured && root.chart !== null && root.chartError !== "" && !root.chartLoading && root.chartItems.length === 0
+    readonly property bool feedFailed: Scrobbler.configured && Scrobbler.recentTracks.length === 0 && Scrobbler.error !== "" && !Scrobbler.loadingRecent
+    readonly property bool gridFailed: root.isGrid && Scrobbler.configured && root.chart !== null && root.chartError !== "" && !root.chartLoading && root.chartItems.length === 0
     readonly property bool failed: root.isGrid ? root.gridFailed : root.feedFailed
-    readonly property string failureText: root.isGrid ? root.chartError : Lastfm.error
-    readonly property string failureTitle: root.needsSetup ? (root.disabled ? Tr.tr("Last.fm is off") : Tr.tr("Set up Last.fm")) : (root.isGrid ? Tr.tr("Could not load this chart") : Tr.tr("Could not reach Last.fm"))
-    readonly property bool gridEmpty: root.isGrid && Lastfm.configured && root.chart !== null && !root.chartLoading && root.chartError === "" && root.chartItems.length === 0
-    readonly property bool gridLoading: root.isGrid && Lastfm.configured && (root.chart === null || (root.chartLoading && root.chartItems.length === 0))
-    readonly property bool refreshLoading: root.isGrid ? root.chartLoading : (root.mode === "profile" ? (Lastfm.loadingProfile || Lastfm.loadingRecent) : Lastfm.loadingRecent)
+    readonly property string failureText: root.isGrid ? root.chartError : Scrobbler.error
+    readonly property string failureTitle: root.needsSetup ? (root.disabled ? Tr.tr("%1 is off").arg(Scrobbler.providerName) : Tr.tr("Set up %1").arg(Scrobbler.providerName)) : (root.isGrid ? Tr.tr("Could not load this chart") : Tr.tr("Could not reach %1").arg(Scrobbler.providerName))
+    readonly property bool gridEmpty: root.isGrid && Scrobbler.configured && root.chart !== null && !root.chartLoading && root.chartError === "" && root.chartItems.length === 0
+    readonly property bool gridLoading: root.isGrid && Scrobbler.configured && (root.chart === null || (root.chartLoading && root.chartItems.length === 0))
+    readonly property bool refreshLoading: root.isGrid ? root.chartLoading : (root.mode === "profile" ? (Scrobbler.loadingProfile || Scrobbler.loadingRecent) : Scrobbler.loadingRecent)
 
     property bool hovered: false
     property bool feedAcquired: false
@@ -74,10 +74,10 @@ Item {
     function syncFeed(): void {
         const needFeed = !root.isGrid && root.frame !== undefined && root.widgetActive;
         if (needFeed && !root.feedAcquired) {
-            Lastfm.acquireWidget();
+            Scrobbler.acquireWidget();
             root.feedAcquired = true;
         } else if (!needFeed && root.feedAcquired) {
-            Lastfm.releaseWidget();
+            Scrobbler.releaseWidget();
             root.feedAcquired = false;
         }
     }
@@ -87,17 +87,17 @@ Item {
         if (key === root.activeChartKey)
             return;
         if (root.activeChartKey !== "")
-            Lastfm.releaseChart(root.activeChartKey);
+            Scrobbler.releaseChart(root.activeChartKey);
         root.activeChartKey = key;
         if (key !== "") {
-            Lastfm.acquireChart(root.chartEntity, root.chartUnit, root.chartValue);
+            Scrobbler.acquireChart(root.chartEntity, root.chartUnit, root.chartValue);
             // We release charts while the widget is covered, which cancels an
             // in-flight aggregation. If the cached result is older than this
             // widget's interval, restart it as soon as the widget is visible
             // again instead of waiting for the next timer tick.
-            const entry = Lastfm.charts[key] ?? null;
+            const entry = Scrobbler.charts[key] ?? null;
             if (entry && !entry.loading && Date.now() - (entry.at ?? 0) >= root.refreshMs)
-                Lastfm.refreshChart(root.chartEntity, root.chartUnit, root.chartValue, false, root.refreshMs);
+                Scrobbler.refreshChart(root.chartEntity, root.chartUnit, root.chartValue, false, root.refreshMs);
         }
     }
 
@@ -107,13 +107,13 @@ Item {
     }
 
     function refreshNow(manual: bool): void {
-        if (!root.widgetActive || !Lastfm.configured)
+        if (!root.widgetActive || !Scrobbler.configured)
             return;
         if (root.isGrid) {
-            Lastfm.refreshChart(root.chartEntity, root.chartUnit, root.chartValue, manual === true, root.refreshMs);
+            Scrobbler.refreshChart(root.chartEntity, root.chartUnit, root.chartValue, manual === true, root.refreshMs);
             return;
         }
-        Lastfm.refreshFeed(root.mode, root.refreshMs, manual === true);
+        Scrobbler.refreshFeed(root.mode, root.refreshMs, manual === true);
     }
 
     function emptyText(): string {
@@ -129,9 +129,9 @@ Item {
     Component.onCompleted: root.syncAll()
     Component.onDestruction: {
         if (root.feedAcquired)
-            Lastfm.releaseWidget();
+            Scrobbler.releaseWidget();
         if (root.activeChartKey !== "")
-            Lastfm.releaseChart(root.activeChartKey);
+            Scrobbler.releaseChart(root.activeChartKey);
     }
 
     onModeChanged: root.syncAll()
@@ -142,19 +142,19 @@ Item {
     Connections {
         function onConfiguredChanged(): void {
             root.syncAll();
-            if (!Lastfm.configured)
+            if (!Scrobbler.configured)
                 return;
             if (root.isGrid && root.activeChartKey !== "")
-                Lastfm.ensureChart(root.chartEntity, root.chartUnit, root.chartValue);
+                Scrobbler.ensureChart(root.chartEntity, root.chartUnit, root.chartValue);
         }
 
-        target: Lastfm
+        target: Scrobbler
     }
 
     Timer {
         interval: root.refreshTimerMs
         repeat: true
-        running: root.frame !== undefined && Lastfm.configured && root.widgetActive
+        running: root.frame !== undefined && Scrobbler.configured && root.widgetActive
         onTriggered: root.refreshNow(false)
     }
 
@@ -190,7 +190,7 @@ Item {
 
             StyledText {
                 Layout.fillWidth: true
-                text: root.track?.nowPlaying ? Tr.tr("Now playing") : (root.track && root.track.timestamp > 0 ? Lastfm.relativeTime(root.track.timestamp) : Tr.tr("Last.fm"))
+                text: root.track?.nowPlaying ? Tr.tr("Now playing") : (root.track && root.track.timestamp > 0 ? Scrobbler.relativeTime(root.track.timestamp) : Scrobbler.providerName)
                 color: Colours.palette.m3primary
                 font: Tokens.font.label.small
                 elide: Text.ElideRight
@@ -238,14 +238,14 @@ Item {
 
             StyledText {
                 Layout.fillWidth: true
-                text: Tr.tr("Last.fm")
+                text: Scrobbler.providerName
                 color: Colours.palette.m3primary
                 font: Tokens.font.label.small
                 elide: Text.ElideRight
             }
 
             StyledText {
-                text: `@${Lastfm.profile?.name ?? Lastfm.username}`
+                text: `@${Scrobbler.profile?.name ?? Scrobbler.username}`
                 color: Colours.palette.m3outline
                 font: Tokens.font.label.small
                 elide: Text.ElideRight
@@ -254,15 +254,15 @@ Item {
 
         StyledText {
             Layout.fillWidth: true
-            visible: Lastfm.recentTracks.length === 0
-            text: Lastfm.loadingRecent ? Tr.tr("Loading…") : Tr.tr("No scrobbles yet")
+            visible: Scrobbler.recentTracks.length === 0
+            text: Scrobbler.loadingRecent ? Tr.tr("Loading…") : Tr.tr("No scrobbles yet")
             color: Colours.palette.m3outline
             font: Tokens.font.label.small
             elide: Text.ElideRight
         }
 
         Repeater {
-            model: Lastfm.recentTracks.slice(0, root.visibleCount)
+            model: Scrobbler.recentTracks.slice(0, root.visibleCount)
 
             delegate: RowLayout {
                 id: recentRow
@@ -302,7 +302,7 @@ Item {
 
                 StyledText {
                     Layout.alignment: Qt.AlignVCenter
-                    text: recentRow.modelData.nowPlaying ? Tr.tr("Now") : Lastfm.relativeTime(recentRow.modelData.timestamp)
+                    text: recentRow.modelData.nowPlaying ? Tr.tr("Now") : Scrobbler.relativeTime(recentRow.modelData.timestamp)
                     color: Colours.palette.m3outline
                     font: Tokens.font.label.small
                 }
@@ -328,7 +328,7 @@ Item {
                 Layout.preferredWidth: 52
                 Layout.preferredHeight: 52
                 radius: 26
-                url: Lastfm.profile?.image ?? ""
+                url: Scrobbler.profile?.image ?? ""
             }
 
             ColumnLayout {
@@ -337,7 +337,7 @@ Item {
 
                 StyledText {
                     Layout.fillWidth: true
-                    text: Lastfm.profile?.name ?? Lastfm.username
+                    text: Scrobbler.profile?.name ?? Scrobbler.username
                     font: Tokens.font.title.small
                     elide: Text.ElideRight
                 }
@@ -345,7 +345,7 @@ Item {
                 StyledText {
                     Layout.fillWidth: true
                     visible: text !== ""
-                    text: Lastfm.profile?.realname ?? ""
+                    text: Scrobbler.profile?.realname ?? ""
                     color: Colours.palette.m3onSurfaceVariant
                     font: Tokens.font.label.small
                     elide: Text.ElideRight
@@ -360,7 +360,7 @@ Item {
             rowSpacing: Tokens.spacing.extraSmall
 
             StyledText {
-                text: Lastfm.formatCount(Lastfm.profile?.playcount ?? 0)
+                text: Scrobbler.formatCount(Scrobbler.profile?.playcount ?? 0)
                 font: Tokens.font.title.small
             }
 
@@ -372,7 +372,7 @@ Item {
             }
 
             StyledText {
-                text: Lastfm.formatCount(Lastfm.profile?.artistCount ?? 0)
+                text: Scrobbler.formatCount(Scrobbler.profile?.artistCount ?? 0)
                 font: Tokens.font.title.small
             }
 
@@ -478,7 +478,7 @@ Item {
             StyledText {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
-                text: root.needsSetup ? (root.disabled ? Tr.tr("Enable it in Settings → Services → Last.fm.") : Tr.tr("Add your username and API key in Settings → Services → Last.fm.")) : root.failureText
+                text: root.needsSetup ? (root.disabled ? Tr.tr("Enable it in Settings → Services → %1.").arg(Scrobbler.providerName) : Tr.tr("Add your credentials in Settings → Services → %1.").arg(Scrobbler.providerName)) : root.failureText
                 color: Colours.palette.m3onSurfaceVariant
                 font: Tokens.font.label.small
                 wrapMode: Text.Wrap
@@ -494,7 +494,7 @@ Item {
                     if (root.isGrid)
                         root.refreshNow(true);
                     else
-                        Lastfm.reload(true);
+                        Scrobbler.reload(true);
                 }
             }
         }

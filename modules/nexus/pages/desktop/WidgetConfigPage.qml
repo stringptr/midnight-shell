@@ -47,23 +47,23 @@ PageBase {
     }
     readonly property bool isLastfmGrid: root.isLastfm && root.lastfmMode === "grid"
     readonly property var lastfmConfig: root.widget?.config ?? ({})
-    readonly property string chartEntity: Lastfm.normalizeChartEntity(root.lastfmConfig.chartEntity ?? "album")
-    readonly property string chartUnit: Lastfm.normalizeChartUnit(root.lastfmConfig.chartUnit ?? "month")
-    readonly property int chartValue: Lastfm.normalizeChartValue(root.chartUnit, root.lastfmConfig.chartValue ?? 3)
+    readonly property string chartEntity: Scrobbler.normalizeChartEntity(root.lastfmConfig.chartEntity ?? "album")
+    readonly property string chartUnit: Scrobbler.normalizeChartUnit(root.lastfmConfig.chartUnit ?? "month")
+    readonly property int chartValue: Scrobbler.normalizeChartValue(root.chartUnit, root.lastfmConfig.chartValue ?? 3)
     readonly property int chartMaxValue: root.chartUnit === "week" ? 520 : root.chartUnit === "year" ? 50 : 120
-    readonly property bool exactRange: root.isLastfmGrid && root.chartUnit !== "overall" && (root.chartEntity === "track" || Lastfm.nativePeriod(root.chartUnit, root.chartValue) === "")
-    readonly property string refreshUnit: Lastfm.normalizeRefreshUnit(root.lastfmConfig.refreshUnit ?? Lastfm.defaultRefreshUnit(root.lastfmMode))
+    readonly property bool exactRange: root.isLastfmGrid && root.chartUnit !== "overall" && (root.chartEntity === "track" || Scrobbler.nativePeriod(root.chartUnit, root.chartValue) === "")
+    readonly property string refreshUnit: Scrobbler.normalizeRefreshUnit(root.lastfmConfig.refreshUnit ?? Scrobbler.defaultRefreshUnit(root.lastfmMode))
     readonly property int refreshMin: root.refreshUnit === "second" ? 10 : 1
-    readonly property int refreshMax: Lastfm.maxRefreshValue(root.refreshUnit)
+    readonly property int refreshMax: Scrobbler.maxRefreshValue(root.refreshUnit)
     readonly property int refreshValue: {
-        const fallback = Lastfm.defaultRefreshValue(root.lastfmMode);
+        const fallback = Scrobbler.defaultRefreshValue(root.lastfmMode);
         const value = Number(root.lastfmConfig.refreshValue ?? fallback);
         return Math.max(root.refreshMin, Math.min(root.refreshMax, Math.round(value) || fallback));
     }
-    readonly property int refreshMs: Lastfm.refreshIntervalMs(root.refreshUnit, root.refreshValue)
-    readonly property string gridChartKey: root.isLastfmGrid ? Lastfm.chartKey(root.chartEntity, root.chartUnit, root.chartValue) : ""
-    readonly property var gridChart: root.isLastfmGrid ? (Lastfm.charts[root.gridChartKey] ?? null) : null
-    readonly property bool lastfmLoading: root.isLastfmGrid ? (root.gridChart?.loading ?? false) : (root.lastfmMode === "profile" ? (Lastfm.loadingProfile || Lastfm.loadingRecent) : Lastfm.loadingRecent)
+    readonly property int refreshMs: Scrobbler.refreshIntervalMsFor(root.refreshUnit, root.refreshValue)
+    readonly property string gridChartKey: root.isLastfmGrid ? Scrobbler.chartKey(root.chartEntity, root.chartUnit, root.chartValue) : ""
+    readonly property var gridChart: root.isLastfmGrid ? (Scrobbler.charts[root.gridChartKey] ?? null) : null
+    readonly property bool lastfmLoading: root.isLastfmGrid ? (root.gridChart?.loading ?? false) : (root.lastfmMode === "profile" ? (Scrobbler.loadingProfile || Scrobbler.loadingRecent) : Scrobbler.loadingRecent)
 
     property string refreshInput: ""
     property string refreshError: ""
@@ -206,7 +206,7 @@ PageBase {
     }
 
     function setRefreshUnit(unit: string): void {
-        const max = Lastfm.maxRefreshValue(unit);
+        const max = Scrobbler.maxRefreshValue(unit);
         const min = unit === "second" ? 10 : 1;
         const value = Math.max(min, Math.min(max, root.refreshValue));
         root.refreshError = "";
@@ -224,10 +224,10 @@ PageBase {
         if (!root.isLastfm)
             return;
         if (root.isLastfmGrid) {
-            Lastfm.refreshChart(root.chartEntity, root.chartUnit, root.chartValue, true, root.refreshMs);
+            Scrobbler.refreshChart(root.chartEntity, root.chartUnit, root.chartValue, true, root.refreshMs);
             return;
         }
-        Lastfm.refreshFeed(root.lastfmMode, root.refreshMs, true);
+        Scrobbler.refreshFeed(root.lastfmMode, root.refreshMs, true);
     }
 
     onLastfmModeChanged: root.syncRefreshInput()

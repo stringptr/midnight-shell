@@ -87,6 +87,16 @@ class ServiceConfig : public settings::ObjectNode {
     CONFIG_GLOBAL_PROPERTY(QString, lastfmApiKey, u""_s)
     CONFIG_GLOBAL_PROPERTY(int, lastfmRefreshInterval, 30000)
     CONFIG_GLOBAL_PROPERTY(int, lastfmRecentLimit, 10)
+    // Which backend the listening surfaces read: "lastfm" or "listenbrainz"
+    CONFIG_GLOBAL_PROPERTY(QString, activeScrobbler, u"lastfm"_s)
+    // ListenBrainz (read-only: profile, recent listens, artist and album info).
+    // apiBase is empty for the hosted service and can point at a compatible server.
+    CONFIG_GLOBAL_PROPERTY(bool, listenbrainzEnabled, false)
+    CONFIG_GLOBAL_PROPERTY(QString, listenbrainzUsername, u""_s)
+    CONFIG_GLOBAL_PROPERTY(QString, listenbrainzToken, u""_s)
+    CONFIG_GLOBAL_PROPERTY(QString, listenbrainzApiBase, u""_s)
+    CONFIG_GLOBAL_PROPERTY(int, listenbrainzRefreshInterval, 30000)
+    CONFIG_GLOBAL_PROPERTY(int, listenbrainzRecentLimit, 10)
     // LED polling (capslock/numlock via sysfs)
     CONFIG_GLOBAL_PROPERTY(bool, ledPollEnabled, true)
 };

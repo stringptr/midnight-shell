@@ -19,7 +19,7 @@ Scope {
         if (GlobalConfig.utilities.vpn.enabled)
             VPN;
 
-        if (GlobalConfig.services.lastfmEnabled)
-            Lastfm;
+        if (GlobalConfig.services.lastfmEnabled || GlobalConfig.services.listenbrainzEnabled)
+            Scrobbler;
     }
 }

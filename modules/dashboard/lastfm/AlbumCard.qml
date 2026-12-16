@@ -11,7 +11,7 @@ import qs.services
 StyledRect {
     id: root
 
-    readonly property var album: Lastfm.album
+    readonly property var album: Scrobbler.album
     property bool active: true
 
     implicitHeight: content.implicitHeight + Tokens.padding.medium * 2
@@ -43,7 +43,7 @@ StyledRect {
 
                 StyledText {
                     Layout.fillWidth: true
-                    text: root.album?.name ?? Lastfm.selectedTrack?.album ?? Tr.tr("Album")
+                    text: root.album?.name ?? Scrobbler.selectedTrack?.album ?? Tr.tr("Album")
                     color: Colours.palette.m3onSurface
                     font: Tokens.font.title.small
                     elide: Text.ElideRight
@@ -52,7 +52,7 @@ StyledRect {
                 StyledText {
                     Layout.fillWidth: true
                     visible: text !== ""
-                    text: root.album?.artist ?? Lastfm.selectedTrack?.artist ?? ""
+                    text: root.album?.artist ?? Scrobbler.selectedTrack?.artist ?? ""
                     color: Colours.palette.m3primary
                     font: Tokens.font.label.small
                     elide: Text.ElideRight
@@ -61,7 +61,7 @@ StyledRect {
                 StyledText {
                     Layout.fillWidth: true
                     visible: root.album !== null && (root.album.releaseDate !== "" || root.album.listeners > 0)
-                    text: root.album ? [root.album.releaseDate, Tr.tr("%1 listeners").arg(Lastfm.formatCount(root.album.listeners))].filter(part => part !== "").join(" · ") : ""
+                    text: root.album ? [root.album.releaseDate, Tr.tr("%1 listeners").arg(Scrobbler.formatCount(root.album.listeners))].filter(part => part !== "").join(" · ") : ""
                     color: Colours.palette.m3onSurfaceVariant
                     font: Tokens.font.label.small
                     elide: Text.ElideRight
@@ -69,7 +69,7 @@ StyledRect {
             }
 
             LoadingIndicator {
-                visible: root.album === null && Lastfm.loadingDetails
+                visible: root.album === null && Scrobbler.loadingDetails
                 animated: root.active
                 implicitSize: 22
             }
@@ -107,7 +107,7 @@ StyledRect {
                     }
 
                     StyledText {
-                        text: Lastfm.formatDuration(trackRow.modelData.duration)
+                        text: Scrobbler.formatDuration(trackRow.modelData.duration)
                         color: Colours.palette.m3outline
                         font: Tokens.font.label.small
                     }
@@ -128,7 +128,7 @@ StyledRect {
 
         StyledText {
             Layout.fillWidth: true
-            visible: root.album === null && !Lastfm.loadingDetails
+            visible: root.album === null && !Scrobbler.loadingDetails
             text: Tr.tr("No album info")
             color: Colours.palette.m3outline
             font: Tokens.font.label.small

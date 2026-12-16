@@ -14,17 +14,29 @@ PageBase {
     property bool testing: false
     property bool testOk: false
     property string testMessage: ""
-    readonly property bool showProfile: Lastfm.profile !== null
+    readonly property bool showProfile: Scrobbler.activeProviderKey === "lastfm" && Scrobbler.profile !== null
+    readonly property bool keyLooksValid: /^[0-9a-f]{32}$/i.test((GlobalConfig.services.lastfmApiKey ?? "").trim())
+    readonly property bool hasCredentials: (GlobalConfig.services.lastfmUsername ?? "").trim() !== "" && (GlobalConfig.services.lastfmApiKey ?? "").trim() !== ""
+
+    readonly property list<MenuItem> sourceItems: [
+        MenuItem {
+            text: "Last.fm"
+        },
+        MenuItem {
+            text: "ListenBrainz"
+        }
+    ]
+    readonly property int sourceIndex: (GlobalConfig.services.activeScrobbler ?? "lastfm") === "listenbrainz" ? 1 : 0
 
     function runTest(): void {
         testing = true;
         testMessage = "";
-        Lastfm.testConnection((ok, message) => {
+        Scrobbler.testProvider("lastfm", (ok, message) => {
             testing = false;
             testOk = ok;
             testMessage = message;
-            if (ok)
-                Lastfm.refreshProfile(true);
+            if (ok && Scrobbler.activeProviderKey === "lastfm")
+                Scrobbler.refreshProfile(true);
         });
     }
 
@@ -32,8 +44,8 @@ PageBase {
     isSubPage: true
 
     Component.onCompleted: {
-        if (Lastfm.hasCredentials)
-            Lastfm.refreshProfile(false);
+        if (Scrobbler.activeProviderKey === "lastfm" && root.hasCredentials)
+            Scrobbler.refreshProfile(false);
     }
 
     ColumnLayout {
@@ -44,6 +56,23 @@ PageBase {
 
         SectionHeader {
             first: true
+            text: Tr.tr("Source")
+        }
+
+        SelectRow {
+            Layout.fillWidth: true
+            label: Tr.tr("Active provider")
+            subtext: Tr.tr("Which service the dashboard tab and desktop widgets show")
+            menuOnTop: true
+            menuItems: root.sourceItems
+            active: root.sourceItems[root.sourceIndex]
+            onSelected: item => {
+                GlobalConfig.services.activeScrobbler = root.sourceItems.indexOf(item) === 1 ? "listenbrainz" : "lastfm";
+                GlobalConfig.save();
+            }
+        }
+
+        SectionHeader {
             text: Tr.tr("Account")
         }
 
@@ -56,8 +85,8 @@ PageBase {
             onToggled: {
                 GlobalConfig.services.lastfmEnabled = checked;
                 GlobalConfig.save();
-                if (Lastfm.configured)
-                    Lastfm.refreshProfile(true);
+                if (Scrobbler.activeProviderKey === "lastfm" && Scrobbler.configured)
+                    Scrobbler.refreshProfile(true);
             }
         }
 
@@ -69,23 +98,23 @@ PageBase {
             onEditingFinished: value => {
                 GlobalConfig.services.lastfmUsername = value.trim();
                 GlobalConfig.save();
-                if (Lastfm.hasCredentials)
-                    Lastfm.refreshProfile(true);
+                if (Scrobbler.activeProviderKey === "lastfm" && root.hasCredentials)
+                    Scrobbler.refreshProfile(true);
             }
         }
 
         TextFieldRow {
             last: true
             label: Tr.tr("API key")
-            subtext: Lastfm.apiKey !== "" && !Lastfm.keyLooksValid ? Tr.tr("Last.fm API keys are 32 hexadecimal characters") : Tr.tr("Read-only key from your Last.fm API account")
+            subtext: (GlobalConfig.services.lastfmApiKey ?? "") !== "" && !root.keyLooksValid ? Tr.tr("Last.fm API keys are 32 hexadecimal characters") : Tr.tr("Read-only key from your Last.fm API account")
             value: GlobalConfig.services.lastfmApiKey
             placeholderText: Tr.tr("32-character API key")
             field.echoMode: TextInput.Password
             onEditingFinished: value => {
                 GlobalConfig.services.lastfmApiKey = value.trim();
                 GlobalConfig.save();
-                if (Lastfm.hasCredentials)
-                    Lastfm.refreshProfile(true);
+                if (Scrobbler.activeProviderKey === "lastfm" && root.hasCredentials)
+                    Scrobbler.refreshProfile(true);
             }
         }
 
@@ -154,7 +183,7 @@ PageBase {
 
                     MaterialIcon {
                         anchors.centerIn: parent
-                        visible: !Lastfm.profile?.image
+                        visible: !Scrobbler.profile?.image
                         text: "person"
                         color: Colours.palette.m3outline
                         fontStyle: Tokens.font.icon.medium
@@ -162,7 +191,7 @@ PageBase {
 
                     FadeImage {
                         anchors.fill: parent
-                        source: Lastfm.profile?.image ?? ""
+                        source: Scrobbler.profile?.image ?? ""
                         fillMode: Image.PreserveAspectCrop
                     }
                 }
@@ -172,13 +201,13 @@ PageBase {
                     spacing: 0
 
                     StyledText {
-                        text: Lastfm.profile?.name ?? ""
+                        text: Scrobbler.profile?.name ?? ""
                         font: Tokens.font.title.small
                     }
 
                     StyledText {
                         Layout.fillWidth: true
-                        text: Lastfm.profile ? Tr.trCtxN("%1 scrobble", "%1 scrobbles", Lastfm.profile.playcount, "profile").arg(Lastfm.formatCount(Lastfm.profile.playcount)) : ""
+                        text: Scrobbler.profile ? Tr.trCtxN("%1 scrobble", "%1 scrobbles", Scrobbler.profile.playcount, "profile").arg(Scrobbler.formatCount(Scrobbler.profile.playcount)) : ""
                         color: Colours.palette.m3onSurfaceVariant
                         font: Tokens.font.label.small
                         elide: Text.ElideRight
@@ -187,7 +216,7 @@ PageBase {
 
                 TextButton {
                     text: Tr.tr("Open profile")
-                    onClicked: Qt.openUrlExternally(Lastfm.profile?.url ?? "")
+                    onClicked: Qt.openUrlExternally(Scrobbler.profile?.url ?? "")
                 }
             }
         }

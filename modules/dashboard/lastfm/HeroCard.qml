@@ -12,7 +12,7 @@ StyledRect {
 
     // Follow the selected scrobble so the song, artist and album cards all
     // describe the same track. With nothing selected this is the newest one.
-    readonly property var track: Lastfm.selectedTrack ?? Lastfm.nowPlaying ?? Lastfm.recentTracks[0] ?? null
+    readonly property var track: Scrobbler.selectedTrack ?? Scrobbler.nowPlaying ?? Scrobbler.recentTracks[0] ?? null
     readonly property bool playing: root.track?.nowPlaying === true
 
     implicitHeight: 126
@@ -77,7 +77,7 @@ StyledRect {
                 StyledText {
                     Layout.fillWidth: true
                     visible: !root.playing
-                    text: root.track && root.track.timestamp > 0 ? Tr.tr("Last scrobbled %1").arg(Lastfm.relativeTime(root.track.timestamp)) : Tr.tr("Last scrobble")
+                    text: root.track && root.track.timestamp > 0 ? Tr.tr("Last scrobbled %1").arg(Scrobbler.relativeTime(root.track.timestamp)) : Tr.tr("Last scrobble")
                     color: Colours.palette.m3onSurfaceVariant
                     font: Tokens.font.label.small
                     elide: Text.ElideRight

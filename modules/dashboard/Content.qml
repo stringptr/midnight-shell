@@ -58,8 +58,8 @@ Item {
             {
                 component: lastfmComponent,
                 iconName: "music_note",
-                text: Tr.tr("Last.fm"),
-                enabled: Config.dashboard.showLastfm && Lastfm.configured
+                text: Scrobbler.providerName,
+                enabled: Config.dashboard.showLastfm && Scrobbler.configured
             },
             {
                 component: terminalComponent,

@@ -46,7 +46,7 @@ Item {
     function syncDetails(): void {
         if (!items || shownItems.length === 0)
             return;
-        Lastfm.ensureTileDetails(entity, shownItems, showAlbum, showYear);
+        Scrobbler.ensureTileDetails(entity, shownItems, showAlbum, showYear);
     }
 
     onShownItemsChanged: syncDetails()
@@ -68,8 +68,8 @@ Item {
 
                 required property var modelData
 
-                readonly property string albumText: root.entity === "track" ? Lastfm.tileAlbum(tile.modelData) : ""
-                readonly property string yearText: root.entity !== "artist" ? Lastfm.tileYear(tile.modelData) : ""
+                readonly property string albumText: root.entity === "track" ? Scrobbler.tileAlbum(tile.modelData) : ""
+                readonly property string yearText: root.entity !== "artist" ? Scrobbler.tileYear(tile.modelData) : ""
 
                 width: root.tileSize
                 height: root.tileSize

@@ -11,7 +11,7 @@ import qs.services
 ColumnLayout {
     id: root
 
-    readonly property var profile: Lastfm.profile
+    readonly property var profile: Scrobbler.profile
 
     spacing: Tokens.spacing.medium
 
@@ -32,7 +32,7 @@ ColumnLayout {
 
             StyledText {
                 Layout.fillWidth: true
-                text: root.profile?.name ?? Lastfm.username
+                text: root.profile?.name ?? Scrobbler.username
                 color: Colours.palette.m3onSurface
                 font: Tokens.font.title.medium
                 elide: Text.ElideRight
@@ -72,29 +72,29 @@ ColumnLayout {
 
         Stat {
             label: Tr.tr("Scrobbles")
-            value: Lastfm.formatCount(root.profile?.playcount ?? 0)
+            value: Scrobbler.formatCount(root.profile?.playcount ?? 0)
         }
 
         Stat {
             label: Tr.tr("Artists")
-            value: Lastfm.formatCount(root.profile?.artistCount ?? 0)
+            value: Scrobbler.formatCount(root.profile?.artistCount ?? 0)
         }
 
         Stat {
             label: Tr.tr("Albums")
-            value: Lastfm.formatCount(root.profile?.albumCount ?? 0)
+            value: Scrobbler.formatCount(root.profile?.albumCount ?? 0)
         }
 
         Stat {
             label: Tr.tr("Tracks")
-            value: Lastfm.formatCount(root.profile?.trackCount ?? 0)
+            value: Scrobbler.formatCount(root.profile?.trackCount ?? 0)
         }
     }
 
     StyledText {
         Layout.fillWidth: true
         visible: text !== ""
-        text: root.profile?.registered ? Tr.tr("Member since %1").arg(Lastfm.formatDate(root.profile.registered)) : ""
+        text: root.profile?.registered ? Tr.tr("Member since %1").arg(Scrobbler.formatDate(root.profile.registered)) : ""
         color: Colours.palette.m3onSurfaceVariant
         font: Tokens.font.label.small
         elide: Text.ElideRight
@@ -107,7 +107,7 @@ ColumnLayout {
     TextButton {
         Layout.alignment: Qt.AlignHCenter
         text: Tr.tr("Open Last.fm profile")
-        onClicked: Qt.openUrlExternally(root.profile?.url ?? `https://www.last.fm/user/${Lastfm.username}`)
+        onClicked: Qt.openUrlExternally(root.profile?.url ?? "")
     }
 
     StyledText {
