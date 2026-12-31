@@ -6,6 +6,7 @@ import Quickshell
 import Quickshell.Io
 import Caelestia.Config
 import qs.components.misc
+import qs.services
 
 Singleton {
     id: root
@@ -17,11 +18,11 @@ Singleton {
             map[m.connector] = m;
         return map;
     }
-    readonly property list<Monitor> monitors: variants.instances // qmllint disable incompatible-type
+    readonly property list<Monitor> monitors: variants.instances
     property bool appleDisplayPresent: false
 
     function getMonitorForScreen(screen: ShellScreen): var {
-        return monitors.find(m => m.modelData === screen); // qmllint disable missing-property
+        return monitors.find(m => m.modelData === screen);
     }
 
     function getMonitor(query: string): var {
@@ -31,12 +32,12 @@ Singleton {
 
         if (query.startsWith("model:")) {
             const model = query.slice(6);
-            return monitors.find(m => m.modelData.model === model); // qmllint disable missing-property
+            return monitors.find(m => m.modelData.model === model);
         }
 
         if (query.startsWith("serial:")) {
             const serial = query.slice(7);
-            return monitors.find(m => m.modelData.serialNumber === serial); // qmllint disable missing-property
+            return monitors.find(m => m.modelData.serialNumber === serial);
         }
 
         if (query.startsWith("id:")) {
@@ -46,7 +47,7 @@ Singleton {
             return monitors.find(m => m.modelData.name === name); // qmllint disable missing-property
         }
 
-        return monitors.find(m => m.modelData.name === query); // qmllint disable missing-property
+        return monitors.find(m => m.modelData.name === query);
     }
 
     function increaseBrightness(): void {

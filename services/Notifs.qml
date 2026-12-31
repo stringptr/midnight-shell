@@ -8,6 +8,7 @@ import Quickshell.Services.Notifications
 import Caelestia
 import Caelestia.Config
 import Caelestia.I18n
+import Caelestia.State
 import qs.components.misc
 import qs.services
 import qs.utils
@@ -20,9 +21,7 @@ Singleton {
     // kept. Notifications a source rule discards or silences live only as long as their popup
     readonly property list<NotifData> notClosed: list.filter(n => !n.closed && n.keep)
     readonly property list<NotifData> popups: list.filter(n => n.popup)
-    property alias dnd: dndAdapter.dnd
-    // Set once the stored value has been read, so the disk value doesn't re-fire the toast
-    property bool _dndLoaded: false
+
 
     property bool loaded
 
@@ -77,7 +76,7 @@ Singleton {
     }
 
     function shouldShowPopup(appName = ""): bool {
-        if (root.dnd || ShellState.anySidebarOpen())
+        if (PersistentState.doNotDisturb || ShellState.anySidebarOpen())
             return false;
         if (GlobalConfig.notifs.fullscreen === NotifsFullscreen.Off && hasFullscreen())
             return false;
@@ -111,23 +110,24 @@ Singleton {
         return notif;
     }
 
-    onDndChanged: {
-        if (!_dndLoaded)
-            return; // value just came from disk at startup
-
-        dndStore.writeAdapter();
-        if (!GlobalConfig.utilities.toasts.dndChanged)
-            return;
-
-        if (dnd)
-            Toaster.toast(Tr.tr("Do not disturb enabled"), Tr.tr("Popup notifications are now disabled"), "do_not_disturb_on");
-        else
-            Toaster.toast(Tr.tr("Do not disturb disabled"), Tr.tr("Popup notifications are now enabled"), "do_not_disturb_off");
-    }
 
     onListChanged: {
         if (loaded)
             saveTimer.restart();
+    }
+
+    Connections {
+        function onDoNotDisturbChanged(): void {
+            if (!GlobalConfig.utilities.toasts.dndChanged)
+                return;
+
+            if (PersistentState.doNotDisturb)
+                Toaster.toast(Tr.tr("Do not disturb enabled"), Tr.tr("Popup notifications are now disabled"), "do_not_disturb_on");
+            else
+                Toaster.toast(Tr.tr("Do not disturb disabled"), Tr.tr("Popup notifications are now enabled"), "do_not_disturb_off");
+        }
+
+        target: PersistentState
     }
 
     Timer {
@@ -150,23 +150,6 @@ Singleton {
                 }))))
     }
 
-    // PersistentProperties only survives a config reload, not a process restart, so DND is
-    // backed by a real file (the FileView + JsonAdapter pattern used by WallpaperPauser).
-    FileView {
-        id: dndStore
-
-        path: `${Paths.state}/notifs-dnd.json`
-        printErrors: false
-
-        onLoaded: root._dndLoaded = true
-        onLoadFailed: root._dndLoaded = true
-
-        JsonAdapter {
-            id: dndAdapter
-
-            property bool dnd: false
-        }
-    }
 
     NotificationServer {
         id: server
@@ -190,7 +173,7 @@ Singleton {
             });
             root.list = [comp, ...root.list];
 
-            if (!root.dnd && action !== NotifSourceAction.Silence && !root.isSilenced(notif.appName) && notif.appName !== "caelestia-cli" && !GlobalConfig.audio.sounds.disabledNotifApps.includes(notif.appName))
+            if (!PersistentState.doNotDisturb && action !== NotifSourceAction.Silence && !root.isSilenced(notif.appName) && notif.appName !== "caelestia-cli" && !GlobalConfig.audio.sounds.disabledNotifApps.includes(notif.appName))
                 Audio.playNotification();
         }
     }
@@ -237,19 +220,19 @@ Singleton {
         }
 
         function isDndEnabled(): bool {
-            return root.dnd;
+            return PersistentState.doNotDisturb;
         }
 
         function toggleDnd(): void {
-            root.dnd = !root.dnd;
+            PersistentState.doNotDisturb = !PersistentState.doNotDisturb;
         }
 
         function enableDnd(): void {
-            root.dnd = true;
+            PersistentState.doNotDisturb = true;
         }
 
         function disableDnd(): void {
-            root.dnd = false;
+            PersistentState.doNotDisturb = false;
         }
 
         target: "notifs"

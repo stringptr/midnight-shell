@@ -97,7 +97,7 @@ ColumnLayout {
                 return workspaces.slice(start, end);
             }
 
-            Button {
+            WButton {
                 required property var modelData
                 readonly property int wsIdx: modelData.index ?? 0
                 readonly property bool isCurrent: root.client?.workspaceId === modelData.id
@@ -108,7 +108,7 @@ ColumnLayout {
                 }
 
                 color: isCurrent ? Colours.tPalette.m3surfaceContainerHighest : Colours.palette.m3tertiaryContainer
-                onColor: isCurrent ? Colours.palette.m3onSurface : Colours.palette.m3onTertiaryContainer
+                textColor: isCurrent ? Colours.palette.m3onSurface : Colours.palette.m3onTertiaryContainer
                 text: modelData.name ?? (wsIdx + 1)
                 disabled: isCurrent
             }
@@ -123,9 +123,9 @@ ColumnLayout {
 
         spacing: Tokens.spacing.small
 
-        Button {
+        WButton {
             color: Colours.palette.m3secondaryContainer
-            onColor: Colours.palette.m3onSecondaryContainer
+            textColor: Colours.palette.m3onSecondaryContainer
             text: root.client?.floating ? Tr.tr("Tile") : Tr.tr("Float")
             onClicked: Compositor.toggleWindowFloating(root.client?.id ?? "")
         }
@@ -137,24 +137,24 @@ ColumnLayout {
             Layout.leftMargin: active ? 0 : -parent.spacing
             Layout.rightMargin: active ? 0 : -parent.spacing
 
-            sourceComponent: Button {
+            sourceComponent: WButton {
                 color: Colours.palette.m3secondaryContainer
-                onColor: Colours.palette.m3onSecondaryContainer
+                textColor: Colours.palette.m3onSecondaryContainer
                 text: Tr.tr("Pin")
                 onClicked: console.log("Buttons: pin not yet supported")
             }
         }
 
-        Button {
+        WButton {
             color: Colours.palette.m3errorContainer
-            onColor: Colours.palette.m3onErrorContainer
+            textColor: Colours.palette.m3onErrorContainer
             text: Tr.tr("Kill")
             onClicked: Compositor.closeWindow(root.client?.id ?? "")
         }
     }
 
-    component Button: StyledRect {
-        property color onColor: Colours.palette.m3onSurface
+    component WButton: StyledRect {
+        property color textColor: Colours.palette.m3onSurface
         property alias disabled: stateLayer.disabled
         property alias text: label.text
 
@@ -168,7 +168,7 @@ ColumnLayout {
         StateLayer {
             id: stateLayer
 
-            color: parent.onColor
+            color: parent.textColor
             onClicked: parent.clicked()
         }
 
@@ -178,7 +178,7 @@ ColumnLayout {
             anchors.centerIn: parent
 
             animate: true
-            color: parent.onColor
+            color: parent.textColor
             font: Tokens.font.body.medium
         }
     }

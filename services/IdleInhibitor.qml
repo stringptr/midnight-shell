@@ -3,6 +3,7 @@ pragma Singleton
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import Caelestia.State
 import qs.utils
 
 Singleton {
@@ -22,6 +23,18 @@ Singleton {
     // to modules/IdleMonitors.qml gating individual idle actions instead
     readonly property bool enabled: mode >= root.preventLockAndSleepMode
     readonly property alias enabledSince: idleAdapter.enabledSince
+
+    Binding {
+        target: RuntimeState
+        property: "inhibitIdle"
+        value: root.enabled
+    }
+
+    Binding {
+        target: RuntimeState
+        property: "inhibitingIdleSince"
+        value: root.enabledSince.getTime()
+    }
 
     function migrateLegacyEnabled(): void {
         // Older builds persisted a boolean "Keep awake". Migrate it to the strongest mode once,

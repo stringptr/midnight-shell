@@ -5,6 +5,7 @@ import QtQuick.Effects
 import QtQuick.Layouts
 import Quickshell
 import Caelestia.Config
+import Caelestia.State
 import Caelestia.Services
 import qs.components
 import qs.components.controls
@@ -29,7 +30,7 @@ Item {
     readonly property real gridScale: frame ? Math.min(frame.width / 350, frame.height / 180) : 1
     property real lyricsScale: Math.max(0.5, gridScale) * Config.background.desktopLyrics.scale
     readonly property bool bgEnabled: Config.background.desktopLyrics.background.enabled
-    readonly property bool blurEnabled: bgEnabled && Config.background.desktopLyrics.background.blur && !GameMode.enabled
+    readonly property bool blurEnabled: bgEnabled && Config.background.desktopLyrics.background.blur && !RuntimeState.gameMode
     readonly property bool invertColors: Config.background.desktopLyrics.invertColors
     // Was a gate on the fixed-position loader in Background.qml; it has to live
     // here now that the lyrics are a widget.
@@ -91,16 +92,6 @@ Item {
         }
     }
 
-    function reloadTrack() {
-        const p = Players.active;
-        if (p) {
-            LyricsService.setTrack(p.trackArtist ?? "", p.trackTitle ?? "", p.trackAlbum ?? "", p.length ?? 0,
-                p.metadata ? (p.metadata["xesam:url"] ?? "") : "");
-        } else {
-            LyricsService.clearTrack();
-        }
-    }
-
     function lineText(d) {
         const i = currentLyricIndex + d;
         const lines = Lyrics.lyrics;
@@ -114,9 +105,11 @@ Item {
         lastSlideIndex = currentLyricIndex;
     }
 
-    Component.onCompleted: {
-        root.reloadTrack();
-    }
+    // The overlay can be created after Players already loaded the lyrics (async
+    // Loader, toggling overlay mode, enabling the feature mid-track).
+    Component.onCompleted: Players.acquireLyrics()
+
+    Component.onDestruction: Players.releaseLyrics()
 
     implicitWidth: 350 * root.lyricsScale
     implicitHeight: Config.background.desktopLyrics.height * root.lyricsScale
@@ -146,23 +139,7 @@ Item {
         }
     }
 
-    Connections {
-        function onActiveChanged() {
-            root.reloadTrack();
-        }
 
-        target: Players
-    }
-
-    Connections {
-        function onPostTrackChanged() {
-            root.reloadTrack();
-        }
-
-        ignoreUnknownSignals: true
-
-        target: Players.active
-    }
 
     Item {
         id: lyricsContainer

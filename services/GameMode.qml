@@ -3,10 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import Caelestia
-import Caelestia.Config
-import Caelestia.I18n
-import qs.services
+import Caelestia.State
 import qs.utils
 
 // TODO: Niri has no runtime config mutation for animations/shadows/blur/gaps/opacity.
@@ -14,9 +11,9 @@ import qs.utils
 Singleton {
     id: root
 
-    property alias enabled: gmAdapter.enabled
+    readonly property bool enabled: RuntimeState.gameMode
 
-    property bool _autoEnabled: false
+    property bool _loaded: false
 
     function evaluateAutoEnable(): void {
         // TODO: Niri has no runtime config mutation
@@ -26,12 +23,27 @@ Singleton {
         // TODO: Niri has no runtime config mutation
     }
 
+    Connections {
+        function onGameModeChanged(): void {
+            if (root._loaded && gmAdapter.enabled !== RuntimeState.gameMode)
+                gmAdapter.enabled = RuntimeState.gameMode;
+        }
+
+        target: RuntimeState
+    }
+
     // PersistentProperties only survives a reload, so the toggle lives in a real file.
     FileView {
         id: gmStore
 
         path: `${Paths.state}/game-mode.json`
         printErrors: false
+
+        onLoaded: {
+            root._loaded = true;
+            RuntimeState.gameMode = gmAdapter.enabled;
+        }
+        onLoadFailed: root._loaded = true
 
         onAdapterUpdated: writeAdapter()
 
@@ -44,16 +56,16 @@ Singleton {
 
     IpcHandler {
         function isEnabled(): bool {
-            return root.enabled;
+            return RuntimeState.gameMode;
         }
         function toggle(): void {
-            root.enabled = !root.enabled;
+            RuntimeState.gameMode = !RuntimeState.gameMode;
         }
         function enable(): void {
-            root.enabled = true;
+            RuntimeState.gameMode = true;
         }
         function disable(): void {
-            root.enabled = false;
+            RuntimeState.gameMode = false;
         }
         target: "gameMode"
     }

@@ -57,13 +57,12 @@ Singleton {
         }, index);
     }
 
-    // The bundled font's family is `Caelestia Sans` (its PostScript name is
-    // `CaelestiaSans-Regular`). Older configs pinned the PostScript name or the
-    // pre-rename `GoogleSansFlex`, neither of which resolves as a family, so the
-    // shell rendered a substitute. Clear those pins so the corrected default
+    // The bundled font's family is `GoogleSansFlex` (upstream prefers a system
+    // Google Sans Flex install when present). Clear pins left over from older
+    // builds and the fork's short-lived `Caelestia Sans` rename so the default
     // applies; resetOption() is a no-op when the value was never pinned.
     function migrateFontFamilies(): void {
-        const legacy = ["GoogleSansFlex", "CaelestiaSans"];
+        const legacy = ["GoogleSansFlex", "CaelestiaSans", "Caelestia Sans"];
         const font = GlobalConfig.appearance.font;
 
         for (const style of [font.headline, font.title, font.body, font.label]) {

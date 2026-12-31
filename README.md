@@ -171,11 +171,9 @@ If you're migrating from the official caelestia shell to this fork, you may need
 }
 ```
 
-The bundled Google Sans Flex copy is renamed so that a system-wide install of the original
-font can never clash with it in Qt. Its family is `Caelestia Sans` (the PostScript name is
-`CaelestiaSans-Regular`). If `shell.json` explicitly pins `"family": "GoogleSansFlex"` or
-`"family": "CaelestiaSans"` under `appearance.font`, change it to `Caelestia Sans` (or `""`
-to inherit the default).
+The shell prefers a system-installed Google Sans Flex when available and falls back to the
+bundled copy otherwise. If `shell.json` pins the old fork family `Caelestia Sans`, clear it
+(or set `""` to inherit the default `GoogleSansFlex`).
 
 ## Usage
 
@@ -305,7 +303,7 @@ For example, to automatically hide the bar on the monitor named `DP-1`:
             "activeWindow": "",
             "barClock": "",
             "body": {
-                "family": "Caelestia Sans",
+                "family": "GoogleSansFlex",
                 "large": {
                     "family": "",
                     "italic": false,
@@ -336,7 +334,7 @@ For example, to automatically hide the bar on the monitor named `DP-1`:
             },
             "clock": "Rubik",
             "headline": {
-                "family": "Caelestia Sans",
+                "family": "GoogleSansFlex",
                 "large": {
                     "family": "",
                     "italic": false,
@@ -397,7 +395,7 @@ For example, to automatically hide the bar on the monitor named `DP-1`:
                 }
             },
             "label": {
-                "family": "Caelestia Sans",
+                "family": "GoogleSansFlex",
                 "large": {
                     "family": "",
                     "italic": false,
@@ -452,7 +450,7 @@ For example, to automatically hide the bar on the monitor named `DP-1`:
             },
             "scale": 1,
             "title": {
-                "family": "Caelestia Sans",
+                "family": "GoogleSansFlex",
                 "large": {
                     "family": "",
                     "italic": false,

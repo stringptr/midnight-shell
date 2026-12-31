@@ -20,24 +20,21 @@ Item {
     readonly property real fadeAmount: 0.1
     property var lyricList: LyricsService.lines
 
-    function reloadTrack() {
-        const p = Players.active;
-        if (p) {
-            LyricsService.setTrack(p.trackArtist ?? "", p.trackTitle ?? "", p.trackAlbum ?? "", p.length ?? 0,
-                p.metadata ? (p.metadata["xesam:url"] ?? "") : "");
-        } else {
-            LyricsService.clearTrack();
-        }
-    }
-
     Component.onCompleted: {
         if (root.active)
-            root.reloadTrack();
+            Players.acquireLyrics();
+    }
+
+    Component.onDestruction: {
+        if (root.active)
+            Players.releaseLyrics();
     }
 
     onActiveChanged: {
         if (root.active)
-            root.reloadTrack();
+            Players.acquireLyrics();
+        else
+            Players.releaseLyrics();
     }
 
     layer.enabled: true
@@ -164,26 +161,6 @@ Item {
         }
     ]
 
-    Connections {
-        enabled: root.active
-
-        function onActiveChanged() {
-            root.reloadTrack();
-        }
-
-        target: Players
-    }
-
-    Connections {
-        enabled: root.active
-
-        function onPostTrackChanged() {
-            root.reloadTrack();
-        }
-
-        target: Players.active
-        ignoreUnknownSignals: true
-    }
 
     Loader {
         id: loadingIndicator

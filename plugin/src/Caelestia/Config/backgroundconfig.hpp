@@ -132,6 +132,7 @@ class BackgroundConfig : public settings::ObjectNode {
     CONFIG_PROPERTY(bool, desktopIconsEnabled, true)
     CONFIG_PROPERTY(bool, materialYouIconsEnabled, true)
     CONFIG_PROPERTY(bool, materialYouIconsVibrant, true)
+    CONFIG_ENUM_PROPERTY(WallpaperTransition, wallpaperTransition, WallpaperTransition::Crossfade)
     CONFIG_SUBOBJECT(DesktopClock, desktopClock)
     CONFIG_SUBOBJECT(DesktopLyrics, desktopLyrics)
     CONFIG_SUBOBJECT(DesktopShapes, desktopShapes)

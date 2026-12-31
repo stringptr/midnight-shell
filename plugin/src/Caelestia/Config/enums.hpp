@@ -9,7 +9,7 @@ namespace caelestia::config {
     namespace Name {                                                                                                   \
                                                                                                                        \
     Q_NAMESPACE                                                                                                        \
-    QML_ELEMENT                                                                                                        \
+    QML_NAMED_ELEMENT(Name)                                                                                            \
                                                                                                                        \
     enum Enum : quint8 {                                                                                               \
         __VA_ARGS__                                                                                                    \
@@ -32,6 +32,37 @@ ENUM(ClockFormat, Auto, TwelveHour, TwentyFourHour)
 ENUM(AlarmMissed, Ring, Skip, NextDay)
 ENUM(LauncherBrowseLayout, Default, Simple, Compact)
 ENUM(LauncherNameOverflow, Tooltip, Shrink, Flip)
+ENUM(WallpaperTransition,
+    // clang-format off
+    ChromaticBloom,
+    ColourDistance,
+    Crossfade,
+    Crosshatch,
+    Crosswarp,
+    Directional,
+    DirectionalWipe,
+    FadeColour,
+    Glitch,
+    GlitchDisplace,
+    HeatMelt,
+    InkSplash,
+    InkwellDrop,
+    Iris,
+    Morph,
+    ParametricGlitch,
+    Perlin,
+    Pixelate,
+    PixelfadeWave,
+    PlasmaFlow,
+    PolkaDotsCurtain,
+    PuzzleRight,
+    RandomSquares,
+    Smoke,
+    SoftWarpFade,
+    VoronoiShatter,
+    ZoomBlurPull,
+    // clang-format on
+)
 
 #undef ENUM
 

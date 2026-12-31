@@ -13,6 +13,7 @@ import Caelestia.Services
 import qs.components.containers
 import qs.utils
 import qs.services
+import qs.daemons
 import "modules"
 import "modules/drawers"
 import "modules/background"
@@ -48,7 +49,6 @@ ShellRoot {
     }
 
     GSFLoader {}
-    ServiceLoader {}
 
     Background {}
     DesktopSurface {}
@@ -74,22 +74,35 @@ ShellRoot {
     }
 
     Shortcuts {}
-
-    Component.onCompleted: {
-        Qt.callLater(() => {
-            Weather.reload();
-            PastafarianCalendar.reload();
-        });
-    }
     BatteryMonitor {}
     IdleMonitors {
         lock: lock
     }
     BluetoothReconnect {}
 
+    Component.onCompleted: {
+        // Force certain singletons to load on shell init instead of lazily
+        IdleInhibitor;
+        GameMode;
+        Notifs;
+        Players;
+        Brightness;
+        ConfigMigrations;
+
+        if (GlobalConfig.utilities.vpn.enabled)
+            VPN;
+
+        if (GlobalConfig.services.lastfmEnabled || GlobalConfig.services.listenbrainzEnabled)
+            Scrobbler;
+
+        Qt.callLater(() => {
+            Weather.reload();
+            PastafarianCalendar.reload();
+        });
+    }
+
     // Force service initialization
     property var _arpcInit: DiscordRPC
-    property var _gameModeInit: GameMode
     property var _pipInit: PipManager
     property var _systemTrayInit: SystemTray
 
